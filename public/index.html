@@ -1,0 +1,44 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Guitarfriend</title>
+<meta name="claude:search" content="A practice app for country fingerpicking on guitar, with a bass mode for a young learner. Tab slides along ringing strings at a tempo you set by knob, button or voice, with finger positions for both hands. It plans short daily sessions, reads pasted tabs and chord sheets, and has a scale neck with a backing band, Nashville numbers, a tuner and a timing check. Dressed as a 1968 paisley Telecaster.">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#a81a4b">
+<link rel="manifest" href="app.webmanifest">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%23c9285e'/%3E%3Cpath d='M6 9h20M6 16h20M6 23h20' stroke='%23fff' stroke-width='2'/%3E%3Crect x='12' y='4' width='8' height='24' rx='4' fill='%23f0c25a'/%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@75..125,400..800&amp;family=Shrikhand&amp;display=swap">
+<link rel="stylesheet" href="css/app.css">
+</head>
+<body>
+<header class="top">
+  <a class="logo" href="#today">Guitarfriend</a>
+  <nav id="nav" aria-label="Sections"></nav>
+  <div id="inst" class="inst" role="group" aria-label="Instrument">
+    <button type="button" data-i="guitar" id="inst-guitar">Guitar</button>
+    <button type="button" data-i="bass" id="inst-bass">Bass</button>
+  </div>
+</header>
+<main id="view"><noscript><p>Guitarfriend needs JavaScript to run.</p></noscript></main>
+<div id="toast" role="status" hidden></div>
+<footer class="talk" aria-label="Voice control">
+  <button type="button" id="mic" aria-pressed="false" aria-label="Turn voice control on">
+    <svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><path d="M12 15a3.5 3.5 0 0 0 3.5-3.5v-6a3.5 3.5 0 0 0-7 0v6A3.5 3.5 0 0 0 12 15Zm6.5-3.5a6.5 6.5 0 0 1-13 0M12 18v3.5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+    <span id="mic-word">Voice</span>
+  </button>
+  <div class="say-area">
+    <p id="heard" hidden></p>
+    <div id="hints" class="hints"></div>
+    <form id="typed-form" hidden><label class="sr" for="typed">Type a command</label><input id="typed" type="text" placeholder="slower, loop bar 2, show me G7" autocomplete="off" autocapitalize="off" enterkeyhint="go"><button type="submit">Do it</button></form>
+  </div>
+  <button type="button" class="tool" id="type-toggle" aria-label="Type a command instead"><svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><path d="M3 6.5h18v11H3zM6.500 10h.01M10 10h.01M13.500 10h.01M17 10h.01M8 14h8" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+  <button type="button" class="tool" id="coach-btn" hidden>Coach</button>
+  <button type="button" class="tool" id="help">Help</button>
+</footer>
+<dialog id="sheet" aria-label="Details"><button type="button" id="sheet-close" aria-label="Close">Close</button><div id="sheet-body"></div></dialog>
+<script type="module" src="js/main.js"></script>
+</body>
+</html>

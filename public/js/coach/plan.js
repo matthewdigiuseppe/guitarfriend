@@ -48,12 +48,15 @@ export function planSession({ course, progress, songs, now }) {
   const song = reach.length ? reach[Math.floor(now / DAY) % reach.length] : songs[0];
   const blocks = [];
   const add = (kind, item, label) => blocks.push({ id: `${kind}-${item.id}-${blocks.length}`, kind: item.why ? 'lesson' : 'song', ref: item.id, title: item.title, label, minutes });
+  const upNext = course[course.indexOf(current) + 1] ?? null;
   if (warm !== current) add('warm', warm, 'Warm up with one you know');
   add('new', current, progress[current.id]?.runs ? 'Pick up where you left off' : 'New today');
   if (review) add('review', review, 'Not seen for a while');
+  else if (upNext) add('next', upNext, 'Something different, on purpose');
   else add('song', song, 'A tune in between');
   add('new', current, 'Back to it, after the gap');
-  if (review) add('song', song, 'Finish with a tune');
+  if (warm === current && !review && upNext) add('next', upNext, 'A second look');
+  if (review || upNext) add('song', song, 'Finish with a tune');
   return blocks;
 }
 

@@ -1,0 +1,201 @@
+import { h, fill, calm } from '../ui/dom.js';
+import { Stage } from '../ui/stage.js';
+import { drawPage } from '../ui/page.js';
+import { chordBox, drawNeck, describeShape } from '../ui/neck.js';
+import { knob, blade, toggle, choice } from '../ui/controls.js';
+import { chordShape } from '../music/shapes.js';
+import { annotate, refret, explain, fingerWord } from '../music/fingering.js';
+import { freshProgress, grade } from '../coach/plan.js';
+import { scoreBeats } from '../music/score.js';
+
+export function practiceView(app, item, block) {
+  const { player, store, inst } = app; const { settings } = store.data;
+  const progress = () => store.data.progress[inst][item.id] ?? freshProgress(item);
+  let score = annotate(item.score);
+  let layout = calm() && !settings.updatedAt ? 'page' : settings.layout;
+  let page = null; let shownBar = -1; let playedBeats = 0; let picked = null;
+  const band = item.band ?? [];
+
+  player.load(score, band);
+  player.mix.band = band.length > 0 && Boolean(settings.band ?? inst === 'bass');
+  setParts('both', false);
+  player.setBpm(progress().bpm);
+
+  // --- stage ---
+  const canvas = h('canvas', { class: 'tab', 'aria-label': `Moving tab for ${item.title}. Choose Page for a version a screen reader can follow.`, role: 'img' });
+  const stageBox = h('div', { class: 'stage' }, canvas);
+  const pageBox = h('div', { class: 'pagebox guard' });
+  const stage = new Stage(canvas, player, {});
+  stage.hands = settings.hands; stage.zoom = settings.zoom;
+  stage.setScore(score);
+
+  // --- transport ---
+  const playBtn = h('button', { class: 'play', type: 'button', id: 'play', onclick: () => player.toggle() }, 'Play');
+  const bpmOut = h('output', { class: 'bpm', for: 'tempo' });
+  const tempoKnob = knob({ label: 'Tempo', min: 30, max: 200, value: player.bpm, oninput: (v) => player.setBpm(v), text: (v) => `${v} beats a minute` });
+  const speeds = [50, 75, 100].map((p) => h('button', { type: 'button', class: 'speed', 'aria-label': `${p} percent of full speed`, onclick: () => app.run({ type: 'speed', percent: p }) }, `${p}%`));
+  const partsSwitch = inst === 'bass'
+    ? blade({ label: 'Who plays', options: [['fingers', 'Me'], ['both', 'Both'], ['band', 'Band']], value: 'both', onchange: (v) => setParts(v) })
+    : blade({ label: 'Parts', options: [['thumb', 'Thumb'], ['both', 'Both'], ['fingers', 'Fingers']], value: 'both', onchange: (v) => setParts(v) });
+  const bandT = toggle({ id: 'band', label: 'Band', value: player.mix.band, onchange: (on) => { player.mix.band = on; store.setting({ band: on }); } });
+  const clickT = toggle({ id: 'click', label: 'Click', value: player.mix.click, onchange: (on) => { player.mix.click = on; } });
+  const countT = toggle({ id: 'count-in', label: 'Count-in', value: player.mix.countIn, onchange: (on) => { player.mix.countIn = on; } });
+  const volume = knob({ label: 'Volume', min: 0, max: 10, value: Math.round(settings.volume * 10), oninput: (v) => { app.engine.setVolume(v / 10); store.setting({ volume: v / 10 }); } });
+
+  function setParts(which, update = true) {
+    if (inst === 'bass') {
+      player.mix.finger = which !== 'band'; player.mix.thumb = false;
+      if (update) player.mix.band = which !== 'fingers' && band.length > 0;
+    } else {
+      player.mix.thumb = which === 'both' || which === 'thumb'; player.mix.finger = which === 'both' || which === 'fingers';
+      if (which === 'band') player.mix.band = true;
+    }
+    if (update) { partsSwitch.set(which); bandT.set(player.mix.band); }
+  }
+
+  // --- loop strip ---
+  const strip = h('div', { class: 'strip', role: 'group', 'aria-label': 'Bars. Tap one to loop it, tap another to stretch the loop.' });
+  const whole = h('button', { type: 'button', class: 'whole', onclick: () => { picked = null; player.setLoop(null); } }, 'Whole tune');
+  function loopTap(i) {
+    if (picked === null || !player.looped) { picked = i; player.setLoop(i, i); }
+    else { player.setLoop(Math.min(picked, i), Math.max(picked, i)); picked = null; }
+  }
+  function drawStrip() {
+    let last = null;
+    fill(strip, score.bars.map((b, i) => { const c = b.chord !== last ? b.chord : null; last = b.chord; return h('button', { type: 'button', 'aria-label': `Bar ${i + 1}${b.chord ? ', ' + b.chord : ''}`, onclick: () => loopTap(i) }, h('b', {}, i + 1), h('span', {}, c ?? '')); }));
+  }
+
+  // --- hand panel ---
+  const hand = h('div', { class: 'hand' });
+  function drawHand(bar) {
+    shownBar = bar;
+    const b = score.bars[bar]; const name = b.chord?.split(' ')[0] ?? null;
+    const shape = inst === 'guitar' && name ? chordShape(name) : null;
+    const seen = new Map();
+    for (const n of b.notes) if (!seen.has(`${n.s}-${n.f}`)) seen.set(`${n.s}-${n.f}`, { s: n.s, f: n.f, label: n.f > 0 ? n.l ?? '' : '', kind: n.part === 'thumb' ? 'thumb' : 'finger' });
+    const marks = [...seen.values()]; const hi = Math.max(5, ...marks.map((m) => m.f)); const lo = marks.some((m) => m.f === 0) || hi <= 5 ? 0 : Math.min(...marks.filter((m) => m.f).map((m) => m.f));
+    fill(hand,
+      h('div', { class: 'hand-top' }, h('h2', {}, b.chord ? `Bar ${bar + 1}, ${b.chord}` : `Bar ${bar + 1}`), shape && h('button', { type: 'button', class: 'quiet', onclick: () => app.showChord(name) }, 'Other ways to hold it')),
+      h('div', { class: 'hand-body' }, shape && chordBox({ name, ...shape }), h('div', { class: 'hand-neck' }, drawNeck({ inst, from: lo, to: hi, marks, width: Math.max(300, Math.min(620, hand.clientWidth - (shape && innerWidth > 620 ? 170 : 0) || 560)), rowH: inst === 'bass' ? 40 : 32, label: `Where bar ${bar + 1} sits on the neck, with left-hand fingers` }))),
+      h('p', { class: 'say' }, shape ? describeShape(b.chord, shape.frets, shape.fingers) : handWords(b)));
+  }
+  function handWords(b) {
+    const used = [...new Set(b.notes.filter((n) => n.f > 0 && n.l).map((n) => `${fingerWord(n.l)} on fret ${n.f}`))];
+    return used.length ? `Left hand: ${used.join(', ')}.` : 'All open strings. Your left hand can rest, lightly touching the strings you are not playing.';
+  }
+
+  // --- rating ---
+  const verdict = h('p', { class: 'verdict', role: 'status' });
+  const pips = h('span', { class: 'pips', role: 'img' });
+  function rate(mark) {
+    const { progress: p, message } = grade(progress(), item, mark, Date.now());
+    store.setProgress(inst, item.id, p);
+    if (player.playing) player.stop();
+    player.setBpm(p.bpm); verdict.textContent = message; app.speak(message); drawPips(); rating.classList.remove('ask');
+  }
+  function drawPips() { const p = progress(); fill(pips, [0, 1, 2].map((i) => h('i', { class: i < p.streak ? 'on' : '' }))); pips.setAttribute('aria-label', `${p.streak} of 3 clean runs in a row`); goal.textContent = p.bpm >= item.goal ? `Full speed is ${item.goal}, and you are there` : `Working speed ${p.bpm}, full speed ${item.goal}`; }
+  const goal = h('span', { class: 'goal' });
+  const rating = h('div', { class: 'rating' }, h('div', { class: 'rate-q' }, h('strong', {}, 'How was that run?'), h('span', { class: 'streak' }, pips, goal)),
+    h('div', { class: 'rate-b' }, [['clean', 'Clean'], ['shaky', 'Shaky'], ['lost', 'Lost it']].map(([m, t]) => h('button', { type: 'button', id: `rate-${m}`, onclick: () => rate(m) }, t))), verdict);
+
+  // --- coach words ---
+  const tip = explain(score);
+  const words = h('div', { class: 'words' },
+    item.why && h('p', { class: 'lead' }, item.why), item.note && h('p', { class: 'lead' }, item.note),
+    item.warn && h('p', { class: 'warn' }, item.warn),
+    h('dl', {}, item.listen && [h('dt', {}, 'Listen for'), h('dd', {}, item.listen)], item.slip && [h('dt', {}, 'Common slip'), h('dd', {}, item.slip)], [h('dt', {}, 'Left hand'), h('dd', {}, tip)]),
+    h('div', { class: 'row' },
+      h('button', { type: 'button', class: 'quiet', id: 'loop-hard', onclick: () => app.run({ type: 'loopHard' }) }, 'Loop the hard part'),
+      h('button', { type: 'button', class: 'quiet', id: 'easier', onclick: () => app.run({ type: 'easier' }) }, 'Find easier positions'),
+      app.coach.provider && h('button', { type: 'button', class: 'quiet', id: 'ask-coach', onclick: () => app.openCoach() }, 'Ask the coach')));
+
+  // --- view options ---
+  const layoutT = choice({ id: 'layout', label: 'Tab', options: [['moving', 'Moving'], ['page', 'Still page']], value: layout, onchange: (v) => app.run({ type: 'layout', layout: v }) });
+  const handsT = choice({ id: 'hands', label: 'Fingers shown', options: [['both', 'Both hands'], ['right', 'Picking hand'], ['left', 'Fretting hand'], ['none', 'None']], value: settings.hands, onchange: (v) => app.run({ type: 'hands', show: v }) });
+  const zoomRow = h('div', { class: 'zoom', role: 'group', 'aria-label': 'Tab size' }, h('button', { type: 'button', 'aria-label': 'Smaller tab', onclick: () => zoom(-1) }, '−'), h('button', { type: 'button', 'aria-label': 'Bigger tab', onclick: () => zoom(1) }, '+'));
+  function zoom(by) { stage.zoom = Math.max(-2, Math.min(2, stage.zoom + by)); store.setting({ zoom: stage.zoom }); }
+
+  function drawPageBox() {
+    page = drawPage(score, { hands: stage.hands, width: pageBox.clientWidth || innerWidth - 32, onBar: loopTap });
+    fill(pageBox, page.el);
+  }
+  function setLayout(v) {
+    layout = v; layoutT.set(v); stageBox.hidden = v !== 'moving'; pageBox.hidden = v !== 'page'; zoomRow.hidden = v !== 'moving';
+    if (v === 'page') drawPageBox(); else stage.size();
+  }
+
+  const el = h('div', { class: 'practice' },
+    h('div', { class: 'title' }, h('button', { type: 'button', class: 'backb', 'aria-label': 'Back', onclick: () => app.run({ type: 'back' }) }, '‹'), h('h1', {}, item.title), block && h('span', { class: 'inlays', role: 'img', 'aria-label': `Block ${block.index + 1} of ${block.total}` }, Array.from({ length: block.total }, (_, i) => h('i', { class: i < block.index ? 'done' : i === block.index ? 'now' : '' })))),
+    stageBox, pageBox,
+    h('div', { class: 'plate' },
+      h('div', { class: 'plate-blade' }, partsSwitch.el),
+      h('div', { class: 'plate-tempo' }, h('button', { type: 'button', class: 'step', 'aria-label': 'Slower', onclick: () => player.setBpm(player.bpm - 4) }, '−'), tempoKnob.el, h('button', { type: 'button', class: 'step', 'aria-label': 'Faster', onclick: () => player.setBpm(player.bpm + 4) }, '+'), h('div', { class: 'readout' }, bpmOut, h('span', {}, 'beats a minute'))),
+      h('div', { class: 'plate-speeds', role: 'group', 'aria-label': 'Speed' }, speeds),
+      playBtn),
+    h('div', { class: 'under' }, h('div', { class: 'striprow' }, h('div', { class: 'stripwrap' }, strip), whole), h('details', { class: 'more', open: innerWidth >= 900 }, h('summary', {}, 'Tab and sound settings'), h('div', { class: 'opts' }, band.length > 0 && inst !== 'bass' && bandT.el, clickT.el, countT.el, layoutT.el, handsT.el, zoomRow, h('span', { class: 'volume' }, volume.el, h('span', {}, 'Volume'))))),
+    h('div', { class: 'guard desk' }, rating, hand, words));
+
+  const ui = {
+    tempo() { bpmOut.textContent = player.bpm; tempoKnob.set(player.bpm); speeds.forEach((b, i) => b.setAttribute('aria-pressed', String(Math.round((item.goal * [50, 75, 100][i]) / 100) === player.bpm))); },
+    play() { playBtn.textContent = 'Stop'; playBtn.classList.add('on'); stage.last = null; verdict.textContent = ''; rating.classList.remove('ask'); },
+    stop(e) { playBtn.textContent = 'Play'; playBtn.classList.remove('on'); if (e.laps > 0) rating.classList.add('ask'); },
+    loop() { const [a, b] = player.loop.map((x) => x / score.beats); [...strip.children].forEach((c, i) => c.classList.toggle('in', player.looped && i >= a && i < b)); whole.disabled = !player.looped; },
+    blocked() { app.toast('The browser is holding back sound. Tap Play once and it will start.'); playBtn.textContent = 'Play'; },
+  };
+  const off = player.on((e) => ui[e.type]?.(e));
+  let raf = 0; let lastSeen = null; let wide = 0;
+  const ro = new ResizeObserver(() => { if (layout === 'page' && pageBox.clientWidth && Math.abs(pageBox.clientWidth - wide) > 8) { wide = pageBox.clientWidth; drawPageBox(); } });
+  const tick = () => {
+    raf = requestAnimationFrame(tick);
+    const { beat, counting } = player.position();
+    const at = Math.min(score.bars.length - 1, Math.max(0, Math.floor((counting ? player.rest : beat) / score.beats + 1e-6)));
+    if (at !== shownBar) { drawHand(at); [...strip.children].forEach((c, i) => c.classList.toggle('at', i === at)); }
+    if (layout === 'page') page?.update(counting ? player.rest : beat, player.playing);
+    if (block && player.playing && !counting) {
+      if (lastSeen) playedBeats += (performance.now() - lastSeen) / 1000;
+      if (playedBeats > block.minutes * 60 && !block.told) { block.told = true; app.toast(`That’s ${block.minutes} minutes. Rate it, then move on.`, { say: true }); }
+    }
+    lastSeen = player.playing ? performance.now() : null;
+  };
+
+  return {
+    el, hints: ['play', 'slower', 'half speed', score.bars.length > 2 ? 'loop bar 2' : 'loop off', inst === 'bass' ? 'band off' : 'just the thumb', 'clean', 'the hard part'],
+    context: () => ({ piece: item.title, instrument: inst, chords: score.bars.map((b) => b.chord), bars: score.bars.length, tempo_now: player.bpm, full_speed: item.goal, clean_runs_in_a_row: progress().streak, runs: progress().runs, bar_now: shownBar + 1, loop: player.looped ? player.loop.map((x) => x / score.beats) : null, why: item.why ?? item.note, fingering_note: tip }),
+    enter() { drawStrip(); setLayout(layout); ui.tempo(); ui.loop(); drawPips(); drawHand(0); stage.start(); tick(); ro.observe(pageBox); },
+    leave() { player.stop(); off(); cancelAnimationFrame(raf); stage.destroy(); ro.disconnect(); },
+    theme: () => stage.theme(),
+    run(c) {
+      switch (c.type) {
+        case 'play': player.play(); return true;
+        case 'stop': player.stop(); return true;
+        case 'restart': player.restart(); return true;
+        case 'speed': player.setBpm((item.goal * c.percent) / 100); return `${player.bpm}`;
+        case 'tempo': player.setBpm(c.bpm); return `${player.bpm}`;
+        case 'nudge': player.setBpm(player.bpm + c.by); return `${player.bpm}`;
+        case 'loop':
+          if (c.from === null) { picked = null; player.setLoop(null); return 'Whole tune'; }
+          if (c.from > score.bars.length) return `There are only ${score.bars.length} bars.`;
+          player.setLoop(c.from - 1, c.to - 1); return c.from === c.to ? `Looping bar ${c.from}` : `Looping ${c.from} to ${Math.min(c.to, score.bars.length)}`;
+        case 'loopHere': player.setLoop(shownBar, shownBar); return `Looping bar ${shownBar + 1}`;
+        case 'loopHard': { const b = score.report.hardest?.bar ?? 0; const to = Math.min(b, score.bars.length - 1); const from = Math.max(0, to - (score.report.hardest?.from !== score.report.hardest?.to ? 1 : 0)); player.setLoop(from, to); return from === to ? `Bar ${to + 1} is the hard one. Looping it.` : `Bars ${from + 1} to ${to + 1}, over the change.`; }
+        case 'parts': setParts(c.parts); return true;
+        case 'toggle': if (c.what === 'band' && !band.length) return 'This one has no band part.'; player.mix[c.what] = c.on; ({ band: bandT, click: clickT, countIn: countT })[c.what].set(c.on); return true;
+        case 'layout': setLayout(c.layout); store.setting({ layout: c.layout }); return true;
+        case 'zoom': zoom(c.by); return true;
+        case 'hands': stage.hands = c.show; handsT.set(c.show); store.setting({ hands: c.show }); if (layout === 'page') drawPageBox(); return true;
+        case 'rate': rate(c.grade); return true;
+        case 'tip': return [item.why ?? item.note, item.listen && `Listen for this: ${item.listen}`].filter(Boolean).join(' ') || tip;
+        case 'easier': {
+          const r = inst === 'guitar' && score.bars.some((b) => b.chord) && item.built ? null : refret(score);
+          if (!r) return 'These positions are already the easiest I can find.';
+          const looped = player.looped ? player.loop.map((x) => x / score.beats) : null; const bpm = player.bpm;
+          score = annotate(r.score); player.load(score, band); player.setBpm(bpm); if (looped) player.setLoop(looped[0], looped[1] - 1);
+          stage.setScore(score); drawStrip(); drawHand(0); ui.loop(); if (layout === 'page') drawPageBox();
+          return `Moved ${r.moved} note${r.moved === 1 ? '' : 's'}. Same pitches, less travel.`;
+        }
+        default: return false;
+      }
+    },
+    total: scoreBeats(score),
+  };
+}

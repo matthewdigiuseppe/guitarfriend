@@ -1,0 +1,1 @@
+{ "name": "Guitarfriend", "short_name": "Guitarfriend", "start_url": "./", "display": "standalone", "background_color": "#a81a4b", "theme_color": "#a81a4b", "icons": [{ "src": "icon.svg", "sizes": "any", "type": "image/svg+xml" }] }

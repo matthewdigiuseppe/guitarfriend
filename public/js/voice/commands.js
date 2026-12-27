@@ -169,6 +169,7 @@ export function parseCommand(raw) {
 /** Things worth saying on each screen, shown next to the microphone. */
 export const HINTS = {
   today: ['start practice', 'tuner', 'show me G seven', 'bass mode'],
+  todayBass: ['start practice', 'tuner', 'songs', 'guitar mode'],
   practice: ['play', 'slower', 'half speed', 'loop bar 2', 'just the thumb', 'clean', 'the hard part'],
   songs: ['open Red River Valley', 'back'],
   neck: ['G major pentatonic', 'jam in A', 'faster', 'stop'],
