@@ -40,17 +40,15 @@ export class Store {
     else if ((m = /^song-(.+)$/.exec(id))) this.data.songs[m[1]] = v;
     else if ((m = /^time-(.+)$/.exec(id))) this.data.timing[m[1]] = v;
   }
-  /** cloud: { read(): Promise<Map|null>, write(id, value) }. Newest copy of each item wins; nothing is written before a real read. */
+  /** cloud: { read(): Promise<Map>, write(id, value) }. The better copy of each item wins; nothing is written before a real read. */
   async connect(cloud) {
     const remote = await cloud.read();
-    if (!remote) return false;
     const mine = this.items();
     let changed = false;
-    for (const [id, v] of remote) if ((v.updatedAt ?? 0) > (mine.get(id)?.updatedAt ?? 0)) { this.take(id, v); changed = true; }
+    for (const [id, v] of remote) if (beats(id, v, mine.get(id))) { this.take(id, structuredClone(v)); changed = true; }
     this.cloud = cloud;
-    for (const [id, v] of mine) if ((v.updatedAt ?? 0) > (remote.get(id)?.updatedAt ?? 0)) this.push(id, v);
+    for (const [id, v] of mine) if (beats(id, v, remote.get(id))) this.push(id, v);
     if (changed) { this.write(); for (const fn of this.listeners) fn(); }
-    return true;
   }
   push(id, v) {
     if (!this.cloud) return;
@@ -63,10 +61,20 @@ export class Store {
     while (this.queue.size) {
       const [id, v] = this.queue.entries().next().value;
       this.queue.delete(id);
-      try { await this.cloud.write(id, JSON.parse(JSON.stringify(v))); } catch { /* the local copy stands; the next visit retries */ }
+      const copy = JSON.parse(JSON.stringify(v));
+      try { await this.cloud.write(id, copy); } catch {
+        await new Promise((r) => setTimeout(r, this.retry ?? 1500));
+        try { if (!this.queue.has(id)) await this.cloud.write(id, copy); } catch { /* the local copy stands; the next visit retries */ }
+      }
     }
     this.flushing = null;
   }
+}
+/** Progress with more runs behind it wins, so a blank start on a new device never replaces weeks of practice. Otherwise the newest wins. */
+function beats(id, a, b) {
+  if (!b) return (a.updatedAt ?? 0) > 0;
+  if (id.startsWith('p-') && (a.runs ?? 0) !== (b.runs ?? 0)) return (a.runs ?? 0) > (b.runs ?? 0);
+  return (a.updatedAt ?? 0) > (b.updatedAt ?? 0);
 }
 function safeStorage() { try { return globalThis.localStorage ?? null; } catch { return null; } }
 
@@ -79,11 +87,16 @@ export async function hostedCloud() {
   if (!id) return null;
   const col = db.collection(`data/users/${id}`);
   return {
-    async read() {
-      const snap = await col.get();
-      if (snap.metadata?.fromCache) return null;
-      return new Map(snap.docs.map((d) => [d.id, d.data()]));
-    },
+    // A cached answer can be out of date, so wait for the one the store has confirmed, however long that takes.
+    read: () => new Promise((resolve, reject) => {
+      let off = null; let done = false;
+      const end = () => { done = true; off?.(); };
+      off = col.onSnapshot((snap) => {
+        if (done || snap.metadata?.fromCache) return;
+        end(); resolve(new Map(snap.docs.map((d) => [d.id, d.data()])));
+      }, (e) => { end(); reject(e); });
+      if (done) off();
+    }),
     write: (key, value) => db.doc(`data/users/${id}/${key}`).set(value),
   };
 }

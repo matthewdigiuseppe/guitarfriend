@@ -16,7 +16,7 @@ export function todayView(app) {
   const el = h('div', { class: 'today' },
     h('div', { class: 'marquee' },
       h('h1', {}, finished ? 'That’s today done.' : fresh ? (inst === 'bass' ? `${minutes} minutes on the low end` : `${minutes} minutes of picking`) : 'Pick up where you were'),
-      h('p', {}, finished ? 'Come back tomorrow. The gap between sessions is where it sinks in.' : inst === 'bass' ? 'Short turns. Play the new thing twice, with something else in between.' : 'Short blocks. The new skill comes round twice, with something else between, because the second start is the one that teaches.'),
+      h('p', {}, finished ? 'Come back tomorrow. The gap between sessions is where it sinks in.' : inst === 'bass' ? 'Short turns. Play the new thing twice, with something else in between.' : 'Short blocks. The new skill comes round twice, with something else between, because picking it up again after a gap seems to help.'),
       h('div', { class: 'row' },
         h('button', { class: 'big', type: 'button', id: 'start-session', onclick: () => (finished ? app.newSession() : app.startSession()) }, finished ? 'Plan another round' : fresh ? 'Start practice' : `Carry on: ${next.title}`),
         !fresh && !finished && h('button', { class: 'quiet', type: 'button', onclick: () => app.newSession() }, 'Start over'))),
