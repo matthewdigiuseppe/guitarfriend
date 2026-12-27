@@ -41,6 +41,8 @@ export class Stage {
     const wide = w >= 700;
     this.gap = this.strings === 4 ? (wide ? 50 : 42) : wide ? 40 : 34;
     this.lane = { top: (wide ? 70 : 62) + this.over, bottom: (wide ? 58 : 52) + this.under };
+    const least = wide ? 30 : 27; this.least = this.lane.top + this.lane.bottom + least * (this.strings - 1);
+    if (this.room) this.gap = Math.max(least, Math.min(this.gap, (this.room - this.lane.top - this.lane.bottom) / (this.strings - 1))); // sharing the screen with the walkthrough
     this.r = Math.min(this.gap * 0.42, wide ? 17 : 14.5) * (this.finest < 0.4 ? (wide ? 0.9 : 0.84) : 1); // smaller for triplets and sixteenths, so more of them fit
     this.w = w; this.x0 = Math.max(74, Math.min(260, w * 0.24));
     this.base = wide ? 104 : 78;

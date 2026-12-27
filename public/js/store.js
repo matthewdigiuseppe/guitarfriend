@@ -2,7 +2,7 @@
 // private per-person database, every item is also mirrored there so progress follows you between devices.
 const KEY = 'guitarfriend.v1';
 // Bass keeps a level of its own and starts on the basics: guitar and bass may well be two different people.
-const empty = () => ({ settings: { inst: 'guitar', course: 'fingers', bassCourse: 'bass', level: 'advanced', bassLevel: 'basics', layout: 'moving', zoom: 0, hands: 'both', volume: 0.8, say: true, updatedAt: 0 }, progress: { guitar: {}, bass: {} }, songs: {}, timing: {}, session: { guitar: null, bass: null } });
+const empty = () => ({ settings: { inst: 'guitar', course: 'fingers', bassCourse: 'bass', level: 'advanced', bassLevel: 'basics', layout: 'moving', zoom: 0, hands: 'both', volume: 0.8, say: true, watch: null, talk: true, updatedAt: 0 }, progress: { guitar: {}, bass: {} }, songs: {}, timing: {}, session: { guitar: null, bass: null } });
 
 export class Store {
   constructor(storage = safeStorage()) {

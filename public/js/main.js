@@ -163,6 +163,7 @@ function start(kept) {
       case 'coach': return app.openCoach();
       case 'ask': return app.openCoach(c.text);
       case 'play': return app.name === 'today' ? app.startSession() : app.toast('Open a song or a lesson first.');
+      case 'walk': return app.name === 'today' && !c.from ? (app.startSession(), app.run(c)) : app.toast('Open a song or a lesson first, then say that.');
       case 'tip': return app.coach.provider ? app.openCoach() : app.toast('Open a lesson and ask again.');
       default: return app.toast('That works on the practice screen. Open a song or a lesson first.');
     }
@@ -247,19 +248,20 @@ function start(kept) {
   $('typed-form').addEventListener('submit', (e) => { e.preventDefault(); const v = $('typed').value; $('typed').value = ''; if (v.trim()) said(v); });
   $('typed').addEventListener('keydown', (e) => { if (e.key === 'Escape') closeType(); });
   $('help').addEventListener('click', showHelp);
+  app.drawHints = () => app.view && drawHints();
   function drawHints() { fill($('hints'), (app.view.hints ?? ['today']).map((t) => h('button', { type: 'button', class: 'chip', onclick: () => said(t) }, t))); $('hints').scrollLeft = 0; }
 
   // --- keys and pedals ---
   document.addEventListener('keydown', (e) => {
     if (e.target.closest('input, textarea, select, dialog[open]') || e.metaKey || e.ctrlKey || e.altKey) return;
-    if (e.key === ' ' && !e.target.closest('button, a, [role=button], [role=slider]')) { e.preventDefault(); app.run(app.player.playing ? { type: 'stop' } : { type: 'play' }); }
+    if (e.key === ' ' && !e.target.closest('button, a, [role=button], [role=slider]')) { e.preventDefault(); app.run(app.player.playing || app.view.busy?.() ? { type: 'stop' } : { type: 'play' }); }
     if (app.name !== 'practice') return;
     if (e.key === 'PageDown') { e.preventDefault(); app.run({ type: 'next' }); }
     if (e.key === 'PageUp') { e.preventDefault(); app.run({ type: 'restart' }); }
     if (e.key === 'ArrowUp') { e.preventDefault(); app.run({ type: 'nudge', by: 5 }); }
     if (e.key === 'ArrowDown') { e.preventDefault(); app.run({ type: 'nudge', by: -5 }); }
   });
-  document.addEventListener('visibilitychange', () => { if (document.hidden && app.player.playing) app.player.stop(); });
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) return; app.view?.away?.(); if (app.player.playing) app.player.stop(); });
   // Keep the screen awake while the music runs; hands are busy.
   let lock = null;
   app.player.on(async (e) => { if (e.type === 'play') { try { lock = await navigator.wakeLock?.request('screen'); } catch { /* not allowed here */ } } if (e.type === 'stop') { lock?.release().catch(() => {}); lock = null; } });

@@ -135,7 +135,8 @@ export class Player {
     this.emit('seek');
   }
 
-  async play({ from = null, silentAfter = null } = {}) {
+  /** laps: stop by itself after that many times round, once the last notes have had `tail` seconds to ring. */
+  async play({ from = null, silentAfter = null, laps = 0, tail = 0.4 } = {}) {
     if (this.playing || !this.score) return;
     this.playing = true;
     try { await this.engine.wake(); } catch { this.playing = false; this.emit('blocked'); return; }
@@ -144,29 +145,29 @@ export class Player {
     for (const b of this.band) this.engine.prepare(b);
     if (from !== null) this.rest = from;
     const lead = this.mix.countIn ? this.score.beats : 0;
-    this.cursor = this.rest - lead; this.gate = this.rest; this.lap = 0; this.silentAfter = silentAfter;
+    this.cursor = this.rest - lead; this.gate = this.rest; this.lap = 0; this.silentAfter = silentAfter; this.laps = laps; this.tail = tail; this.closing = null;
     this.clock = this.engine.now + 0.12;
     this.slices = [];
     this.timer = setInterval(() => this.fill(), 25);
     this.fill();
     this.emit('play');
   }
-  stop() {
+  stop(ended = false) {
     if (!this.playing) return;
     const at = this.position().beat;
     this.playing = false;
-    clearInterval(this.timer);
+    clearInterval(this.timer); clearTimeout(this.closing); this.closing = null;
     this.engine.hush();
     this.rest = this.score ? Math.min(this.loop[1], Math.max(this.loop[0], Math.floor(at / this.score.beats) * this.score.beats)) : 0;
-    if (this.rest >= this.loop[1]) this.rest = this.loop[0];
-    this.emit('stop', { laps: this.lap });
+    if (ended === true || this.rest >= this.loop[1]) this.rest = this.loop[0];
+    this.emit('stop', { laps: this.lap, ended: ended === true });
   }
   toggle() { return this.playing ? this.stop() : this.play(); }
   restart() { const was = this.playing; this.stop(); this.rest = this.loop[0]; this.emit('seek'); return was || true ? this.play() : null; }
 
   fill() {
     const step = 0.25;
-    while (this.playing && this.clock < this.engine.now + AHEAD) {
+    while (this.playing && !this.closing && this.clock < this.engine.now + AHEAD) {
       const b0 = this.cursor;
       const end = b0 < this.gate ? this.gate : this.loop[1];
       const b1 = Math.min(end, (Math.floor(b0 / step + 1e-6) + 1) * step);
@@ -177,7 +178,9 @@ export class Player {
       this.clock += (b1 - b0) * spb;
       this.cursor = b1;
       if (b1 >= this.loop[1] - 1e-6) {
-        this.lap++; this.cursor = this.loop[0]; this.gate = this.loop[0];
+        this.lap++;
+        if (this.laps && this.lap >= this.laps) { this.closing = setTimeout(() => this.stop(true), (this.clock - this.engine.heard + this.tail) * 1000); return; }
+        this.cursor = this.loop[0]; this.gate = this.loop[0];
         this.emit('lap', { lap: this.lap });
       }
     }
@@ -215,7 +218,7 @@ export class Player {
     const t = this.engine.heard;
     let s = this.slices[0];
     for (const x of this.slices) { if (x.t0 <= t) s = x; else break; }
-    const beat = s.b0 + Math.min(s.t1 - s.t0, Math.max(0, t - s.t0)) / s.spb;
+    const beat = Math.min(this.loop[1] - 1e-4, s.b0 + Math.min(s.t1 - s.t0, Math.max(0, t - s.t0)) / s.spb);
     const counting = s.lap === 0 && beat < this.rest ? this.rest - beat : 0;
     return { beat, counting, lap: s.lap };
   }

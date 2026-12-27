@@ -71,14 +71,19 @@ export class Voice {
     return words.split(' ').length >= 3 && this.last.text.includes(words);
   }
 
-  async say(text) {
-    if (!text) return;
+  /** From here until the function it returns is called, what the microphone hears is us. */
+  open(text) {
     const last = (this.last = { text: plain(text), end: Infinity });
     this.deafUntil = performance.now() + 60000; // do not take orders from our own voice
-    const done = () => {
+    return () => {
       if (last.end !== Infinity || this.last !== last) return; // only the current sentence, and only once
       last.end = performance.now(); this.deafUntil = last.end + 350;
     };
+  }
+  async say(text) {
+    if (!text) return;
+    this.finish?.();
+    const done = this.open(text);
     if (this.tts) {
       // If the player has turned reading aloud off, stay quiet. Using another voice would override that choice.
       try { if (!this.muted) await this.tts.speak(text.slice(0, 1900), { language: 'en' }); } catch (e) { if (e?.code === 'not_granted') this.muted = true; }
@@ -93,5 +98,40 @@ export class Voice {
     synth.speak(u);
     setTimeout(() => { if (!synth.speaking) done(); }, 1500);
   }
-  hush() { this.tts?.stop?.()?.catch?.(() => {}); globalThis.speechSynthesis?.cancel(); if (this.last?.end === Infinity) this.last.end = performance.now(); this.deafUntil = 0; }
+  /**
+   * Say it and wait until it has been said. Resolves early if hushed, and with no voice at all it waits as long as reading takes.
+   * Call it straight from a tap: some browsers only let a page speak then.
+   */
+  tell(text, { quiet = false } = {}) {
+    this.finish?.();
+    return new Promise((resolve) => {
+      let over = false; let watch = 0; const shut = quiet ? () => {} : this.open(text); const began = performance.now();
+      const finish = (this.finish = () => { if (over) return; over = true; clearTimeout(watch); if (this.finish === finish) this.finish = null; shut(); resolve(); });
+      const later = (ms, fn) => { clearTimeout(watch); watch = setTimeout(() => over || fn(), ms); };
+      const reading = 700 + text.split(/\s+/).length * 270;
+      const read = () => { shut(); later(Math.max(300, reading - (performance.now() - began)), finish); };
+      if (quiet) return read();
+      if (this.tts) {
+        if (this.muted) return read();
+        later(reading * 3 + 15000, finish);
+        this.tts.speak(text.slice(0, 1900), { language: 'en' }).then(finish, (e) => { if (over) return; if (e?.code === 'not_granted') this.muted = true; read(); });
+        return;
+      }
+      const synth = globalThis.speechSynthesis; if (!synth || this.dumb) return read();
+      if (synth.speaking || synth.pending) synth.cancel(); // only then: on some phones a needless cancel swallows what follows
+      // One sentence at a time: some voices fall silent part-way through a long text and never say so.
+      const parts = text.match(/[^.!?]+(?:[.!?]+["”’)]*|$)/g).map((x) => x.trim()).filter(Boolean); let spoke = false;
+      const next = () => {
+        if (over) return; const part = parts.shift(); if (!part) return finish();
+        const u = new SpeechSynthesisUtterance(part); u.lang = 'en-US'; u.rate = 1.03;
+        let once = false; const on = () => { if (!once && !over) { once = true; next(); } };
+        u.onstart = () => { spoke = true; later(4000 + part.length * 160, on); };
+        u.onend = on; u.onerror = () => (spoke ? on() : read());
+        later(spoke ? 4000 + part.length * 160 : 2500, () => { if (spoke) return on(); this.dumb = true; synth.cancel(); read(); }); // no voice on this device
+        this.saying = u; synth.speak(u); // kept, or the browser may drop it and its end with it
+      };
+      next();
+    });
+  }
+  hush() { this.finish?.(); this.tts?.stop?.()?.catch?.(() => {}); globalThis.speechSynthesis?.cancel(); if (this.last?.end === Infinity) this.last.end = performance.now(); this.deafUntil = 0; }
 }

@@ -100,6 +100,10 @@ export function parseCommand(raw) {
   if (/^(play|start|go|begin|resume|continue|keep going|play it|1 2 3 4|roll)$/.test(t)) return { type: 'play' };
   if (/^(again|restart|from the top|start over|play it again|1 more time|from the beginning|top)$/.test(t)) return { type: 'restart' };
 
+  if ((m = /^(?:show me|walk (?:me )?through|teach me|demo)(?: just| only)? (?:bars?|measures?) (\d+)(?: (?:to|through|thru|and|until|2) (?:bar )?(\d+))?$/.exec(t))) { const a = Number(m[1]); const b = Number(m[2] ?? m[1]); return a >= 1 && b >= a ? { type: 'walk', from: a, to: b } : null; }
+  if (/^(show me( how| this| this 1| it)?( (it|this) (goes|works|is played))?( how)?|show me how (to play (it|this)|its (done|played))|(walk|talk|take) me through( (it|this|this 1))?|walk ?through|demo|demonstrate|demonstration|teach me( this| it)?|(how do i|how do you) play (this|it)|how does (it|this) go)$/.test(t)) return { type: 'walk' };
+  if ((m = /^(?:(show|hide|no|turn on|turn off) )?(?:the )?(?:animated|moving|animation of the) hands( on| off)?$/.exec(t)) || (m = /^(show|hide) (?:me )?(?:the |your )hands()$/.exec(t))) return { type: 'watch', on: !(/^(hide|no|turn off)$/.test(m[1] ?? '') || m[2] === ' off') };
+
   if (/^(half speed|half tempo|half time)$/.test(t)) return { type: 'speed', percent: 50 };
   if (/^(3 quarter speed|three quarter speed)$/.test(t)) return { type: 'speed', percent: 75 };
   if (/^(full speed|normal speed|song speed|up to speed|regular speed|original speed|original tempo)$/.test(t)) return { type: 'speed', percent: 100 };
@@ -186,7 +190,7 @@ export function parseCommand(raw) {
 export const HINTS = {
   today: ['start practice', 'strumming', 'flatpicking', 'lead guitar', 'licks', 'fingerpicking', 'harder', 'basics', 'lesson 2', 'tuner', 'bass mode'],
   todayBass: ['start practice', 'licks', 'bass lessons', 'harder', 'basics', 'tuner', 'songs', 'guitar mode'],
-  practice: ['play', 'slower', 'half speed', 'loop bar 2', 'just the thumb', 'clean', 'the hard part'],
+  practice: ['play', 'show me how', 'slower', 'half speed', 'loop bar 2', 'just the thumb', 'clean', 'the hard part'],
   songs: ['open Red River Valley', 'paste a tab', 'back'],
   neck: ['G major pentatonic', 'jam in A', 'faster', 'stop'],
   theory: ['key of D', 'show me F sharp minor'],
@@ -195,6 +199,7 @@ export const HINTS = {
 
 export const HELP = [
   ['Play', ['play', 'stop', 'again']],
+  ['Lessons', ['show me how', 'show me bar 2', 'moving hands', 'next', 'again']],
   ['Speed', ['slower', 'much faster', 'tempo 80', 'half speed', 'full speed']],
   ['Loop', ['loop bar 3', 'loop bars 2 to 4', 'the hard part', 'loop off']],
   ['Parts', ['just the thumb', 'just the fingers', 'just the bass', 'just the strum', 'both', 'band on', 'click off']],

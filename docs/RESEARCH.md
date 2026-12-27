@@ -82,6 +82,18 @@ All 38 phrases were written for this app. What they are made of comes from teach
 
 Tests check that every note belongs to the named scale unless marked as passing, that the left hand can hold each shape in every key on offer, and that the words name the right notes after a key change.
 
+## Show me: moving hands and turns
+
+Watching hands and then copying them has some support, from beginners at the piano. In [one experiment](https://www.frontiersin.org/journals/neurology/articles/10.3389/fneur.2024.1383053/full), 21 adults with no musical training learned short pieces two ways: from a video of a pianist's hand filmed from the player's own viewpoint, or from piano keys lighting up in order. Each viewing was followed at once by a try. By the last two of six rounds they hit more of the right notes after watching the hand (68% against 54%, then 74% against 61%), and pressed the keys more like the model. Note lengths came out no better.
+
+That is why the hands are drawn from where you sit, and why each bar is played to you and then left to you. The study is small, on piano and on beginners. I found nothing of the kind for guitar or bass, or for experienced players.
+
+A study of [junior-high instrumentalists](https://journals.sagepub.com/doi/10.2307/3345614) is reported to have found that hearing a model helped only those who also judged their own playing. I could not open the paper, so I know it from search summaries alone. The app asks you to grade the run afterwards either way.
+
+Taking bars one at a time, four at most, at 60% of your working tempo, is my own judgement. So is playing twice and leaving you two turns.
+
+Tests check, for every lesson and song, that each drawn finger is on its fret and string when the note sounds, that no finger sits on a string that should ring open, that hands never jump, and that the spoken words name the right bars.
+
 ## Tabs
 
 [Songsterr](https://www.songsterr.com/a/wa/terms) and [Ultimate Guitar](https://www.ultimate-guitar.com/about/tos.htm) allow personal use, ban automated access and redistribution, and offer no public API. The app therefore opens a search on those sites and reads what you paste. It does not fetch from them.
