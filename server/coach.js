@@ -19,7 +19,7 @@ export async function coachReady() {
 
 const fail = (code, http = 502) => Object.assign(new Error(code), { code, http });
 
-export async function answer({ mode, question, context, request, inst, level }) {
+export async function answer({ mode, question, context, request, inst, level, style }) {
   const compose = mode === 'compose';
   const asked = compose ? request : question;
   if (typeof asked !== 'string' || !asked.trim()) throw fail('invalid_request', 400);
@@ -32,7 +32,7 @@ export async function answer({ mode, question, context, request, inst, level }) 
       // If a safety filter declines by mistake, the API retries on its default fallback model in the same call.
       betas: ['server-side-fallback-2026-07-01'],
       fallbacks: 'default',
-      messages: [{ role: 'user', content: compose ? composePrompt({ request, inst, level }) : askPrompt({ question, context }) }],
+      messages: [{ role: 'user', content: compose ? composePrompt({ request, inst, level, style }) : askPrompt({ question, context }) }],
     });
   } catch (e) {
     if (e instanceof Anthropic.AuthenticationError || e instanceof Anthropic.PermissionDeniedError) throw fail('not_granted', 401);

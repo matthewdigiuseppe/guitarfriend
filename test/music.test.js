@@ -5,7 +5,7 @@ import { chordShape, knownShapes, thumbStrings } from '../public/js/music/shapes
 import { fingerScore, annotate, refret, handShapes, frames, explain } from '../public/js/music/fingering.js';
 import { makeScore, pickProgression, noteMidi, PATTERNS, flatNotes } from '../public/js/music/score.js';
 import { SONGS } from '../public/js/content/songs.js';
-import { GUITAR_COURSE, BASS_COURSE } from '../public/js/content/lessons.js';
+import { COURSES, GUITAR_COURSE, BASS_COURSE } from '../public/js/content/lessons.js';
 
 const names = (root, scale) => T.scaleNotes(root, scale).map((n) => n.name).join(' ');
 
@@ -111,12 +111,12 @@ test('refret finds an easier home for an awkward line and keeps every pitch', ()
 });
 
 const everything = [
-  ...GUITAR_COURSE.map((l) => [l.id, l.score]), ...BASS_COURSE.map((l) => [l.id, l.score]),
-  ...SONGS.flatMap((s) => [[s.id + ' guitar', s.guitar], [s.id + ' bass', s.bass]]),
+  ...COURSES.flatMap((c) => c.lessons.map((l) => [l.id, l.score, c.id === 'lead' ? 10 : 7])),
+  ...SONGS.flatMap((s) => ['guitar', 'strum', 'pick', 'bass'].filter((k) => s[k]).map((k) => [`${s.id} ${k}`, s[k], 7])),
 ];
 
 test('all built-in material is playable, in time and within the neck', () => {
-  for (const [id, score] of everything) {
+  for (const [id, score, top] of everything) {
     const a = annotate(score);
     assert.deepEqual(a.report.impossible, [], `${id} has an unplayable spot`);
     for (const f of frames(score)) assert.ok(f.notes.size <= score.tuning.length);
@@ -124,7 +124,7 @@ test('all built-in material is playable, in time and within the neck', () => {
       const seen = new Set();
       for (const n of bar.notes) {
         assert.ok(n.t >= 0 && n.t < score.beats, `${id}: note outside the bar`);
-        assert.ok(n.s >= 1 && n.s <= score.tuning.length && n.f >= 0 && n.f <= 7, `${id}: ${n.s}/${n.f}`);
+        assert.ok(n.s >= 1 && n.s <= score.tuning.length && n.f >= 0 && n.f <= top, `${id}: ${n.s}/${n.f}`);
         assert.ok(!seen.has(n.t + ':' + n.s), `${id}: two notes on string ${n.s} at beat ${n.t}`);
         seen.add(n.t + ':' + n.s);
         if (n.f > 0) assert.ok(n.l >= 1 && n.l <= 4, `${id}: fretted note without a finger`);

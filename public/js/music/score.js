@@ -1,13 +1,16 @@
 // The score model shared by lessons, songs, imported tabs and the player.
 // score = { id, title, inst, tuning, beats, bpm, bars: [{ chord, notes: [{ t, d, s, f, r?, l?, tech? }] }] }
 //   t: beat inside the bar, d: length in beats, s: string (1 = thinnest), f: fret
-//   r: picking finger p i m a, l: fretting finger 1-4, tech: h p / \ x or 'mute'
+//   r: picking finger p i m a, or pick direction d u; l: fretting finger 1-4
+//   tech: h p / \ x 'mute', or b for a bend with by = semitones; acc: lean on this one
+// score.hand: how the right hand works: 'fingers' (default), 'pick', 'strum' or 'hybrid' (pick plus fingers)
+// bar.miss: strokes the hand makes without touching the strings; score.swing: off-beats land late
 import { TUNINGS, pitchAt } from './theory.js';
 import { chordShape, thumbStrings } from './shapes.js';
 
 export function makeScore(o) {
   const inst = o.inst ?? 'guitar';
-  return { beats: 4, bpm: 80, tuning: TUNINGS[inst], ...o, inst, bars: o.bars.map((b) => ({ chord: b.chord ?? null, notes: [...b.notes].sort((x, y) => x.t - y.t || y.s - x.s) })) };
+  return { beats: 4, bpm: 80, tuning: TUNINGS[inst], ...o, inst, bars: o.bars.map((b) => ({ ...(b.miss ? { miss: b.miss } : {}), ...(b.shape ? { shape: b.shape } : {}), chord: b.chord ?? null, notes: [...b.notes].sort((x, y) => x.t - y.t || y.s - x.s) })) };
 }
 
 export const PATTERNS = {
@@ -51,7 +54,7 @@ export function pickProgression(chords, { pattern = 'travis', beats = 4, bpm = 8
  * Put a melody on the top strings over a steady alternating thumb.
  * melody: [[midi | null, beats], ...] starting at beat 0 of the first bar. chords: one per bar, or [a, b] for a split bar.
  */
-export function arrangeMelody({ melody, chords, beats = 4, thumb = true, ...rest }) {
+export function arrangeMelody({ melody, chords, beats = 4, thumb = true, strings = [1, 2, 3], ...rest }) {
   const open = TUNINGS.guitar;
   const bars = chords.map((c) => ({ chord: Array.isArray(c) ? c.join(' ') : c, chords: Array.isArray(c) ? c : [c], notes: [] }));
   const chordAt = (bar, t) => {
@@ -66,13 +69,13 @@ export function arrangeMelody({ melody, chords, beats = 4, thumb = true, ...rest
     if (midi === null || !bars[bar]) continue;
     const shape = chordShape(chordAt(bar, t));
     let best = null;
-    for (const s of [1, 2, 3]) {
+    for (const s of strings) {
       const f = midi - open[s - 1];
       if (f < 0 || f > 7) continue;
       const cost = (shape.frets[s - 1] === f ? 0 : 1) + f * 0.35;
       if (!best || cost < best.cost) best = { cost, s, f };
     }
-    if (!best) throw new Error(`Melody note ${midi} does not fit the top three strings`);
+    if (!best) throw new Error(`Melody note ${midi} does not fit strings ${strings.join(', ')}`);
     bars[bar].notes.push({ t, d: Math.min(len, 2), s: best.s, f: best.f, voice: 'melody' });
   }
   if (thumb) {
@@ -141,4 +144,30 @@ export const scoreBeats = (score) => score.bars.length * score.beats;
 export const noteMidi = (score, n) => pitchAt(score.tuning, n.s, n.f);
 export function flatNotes(score) {
   return score.bars.flatMap((b, i) => b.notes.map((n) => ({ ...n, bar: i, at: i * score.beats + n.t, ref: n })));
+}
+const SLUR = new Set(['h', 'p', '/', '\\']);
+export const isSlur = (n) => SLUR.has(n.tech);
+/** What is written over a note, in words rather than symbols a beginner has to look up. */
+export const techWord = (n) => ({ h: 'hammer', p: 'pull', '/': 'slide', '\\': 'slide', b: `bend ${n.by}` })[n.tech] ?? (n.acc ? '>' : null);
+/** Strokes are drawn as arrows pointing the way the hand moves: down is toward the floor. */
+export const isStroke = (r) => r === 'd' || r === 'u';
+/**
+ * What the ear needs on top of the written notes: a strum is swept, not struck at once (lag, in seconds),
+ * and a slide starts from the note before it (from, in semitones). prev is the note a slur comes from.
+ */
+export function soundNotes(score) {
+  const notes = flatNotes(score);
+  const last = new Map();
+  for (const n of notes) {
+    if (isSlur(n) && last.has(n.s)) { n.prev = last.get(n.s); if (n.tech === '/' || n.tech === '\\') n.from = n.prev.f - n.f; }
+    last.set(n.s, n);
+  }
+  for (const n of notes) {
+    if (n.r !== 'd' && n.r !== 'u') continue;
+    const sweep = notes.filter((m) => m.at === n.at && m.r === n.r && m.part === n.part);
+    if (sweep.length < 3) continue;
+    n.sweep = sweep.length;
+    n.lag = sweep.filter((m) => (n.r === 'd' ? m.s > n.s : m.s < n.s)).length * 0.011;
+  }
+  return notes;
 }

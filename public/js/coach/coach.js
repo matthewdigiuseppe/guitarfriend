@@ -30,7 +30,7 @@ export class Coach {
     return this.provider;
   }
   async ask(question, context, signal) { return checkAnswer(await this.provider.run('ask', { question, context }, signal)); }
-  async compose(request, inst, level, signal) { return checkPiece(await this.provider.run('compose', { request, inst, level }, signal), inst); }
+  async compose(request, inst, level, signal, style = 'fingers') { return checkPiece(await this.provider.run('compose', { request, inst, level, style }, signal), inst, style); }
 }
 
 export function checkAnswer(raw) {
@@ -43,7 +43,8 @@ export function checkAnswer(raw) {
 }
 
 /** Throws when a generated piece is unusable; otherwise returns it with a plain report of what was checked. */
-export function checkPiece(raw, inst) {
+const HANDS = { strum: 'strum', flat: 'pick', lead: 'pick' };
+export function checkPiece(raw, inst, style = 'fingers') {
   const strings = inst === 'bass' ? 4 : 6;
   if (!Array.isArray(raw?.bars) || !raw.bars.length) throw { code: 'invalid_json' };
   let dropped = 0;
@@ -60,7 +61,7 @@ export function checkPiece(raw, inst) {
     return { chord: parseChord(b?.chord)?.name ?? null, notes };
   });
   const score = annotate(makeScore({
-    inst, bars, title: String(raw.title ?? 'New piece').slice(0, 60), bpm: Math.min(180, Math.max(40, Math.round(Number(raw.bpm)) || 72)), source: 'coach',
+    inst, bars, ...(inst === 'guitar' && HANDS[style] ? { hand: HANDS[style] } : {}), title: String(raw.title ?? 'New piece').slice(0, 60), bpm: Math.min(180, Math.max(40, Math.round(Number(raw.bpm)) || 72)), source: 'coach',
   }));
   const total = bars.reduce((s, b) => s + b.notes.length, 0);
   if (total < 4) throw { code: 'invalid_json' };

@@ -3,6 +3,7 @@
 // Nothing here is guessed by a language model: every suggestion can be traced to a cost below.
 import { parseChord } from './theory.js';
 import { chordShape } from './shapes.js';
+import { isSlur } from './score.js';
 
 const FINGER_COST = [0, 0, 0.1, 0.25, 0.7]; // index is free, little finger is not
 
@@ -114,7 +115,7 @@ export function frames(score) {
       if (ok) { cur.notes = merged; cur.refs.push(...group); }
       else {
         flush();
-        cur = { bar: bi, t, hint, notes: new Map(group.map((n) => [n.s, n])), refs: [...group] };
+        cur = { bar: bi, t, hint, shape: bar.shape ?? null, notes: new Map(group.map((n) => [n.s, n])), refs: [...group] };
       }
     }
   });
@@ -130,7 +131,9 @@ export function fingerScore(score) {
   const fs = frames(score).map((fr) => {
     const notes = [...fr.notes.values()];
     let shapes = handShapes(notes, score.inst).slice(0, 24);
-    const hint = fr.hint && score.inst === 'guitar' && parseChord(fr.hint) ? chordShape(fr.hint) : null;
+    // Someone picking a line is not holding the chord, so its fingering is no guide.
+    const holds = score.hand !== 'pick' && score.hand !== 'hybrid';
+    const hint = holds && fr.hint && score.inst === 'guitar' && parseChord(fr.hint) ? fr.shape ?? chordShape(fr.hint) : null;
     if (hint?.fingers) {
       shapes = shapes.map((sh) => {
         // A named chord carries its usual fingering; fighting that habit costs more than one awkward move.
@@ -179,6 +182,20 @@ export function fingerScore(score) {
   return { fingers, frames: active, effort: active.length ? effort / active.length : 0, hardest, impossible };
 }
 
+/**
+ * Pick direction. The hand swings like a pendulum: down on the beat, up between beats, whether or not a string is hit.
+ * With sixteenths in the beat it swings twice as fast. Slurred notes use up a swing without a stroke.
+ */
+export function pickStroke(t, times) {
+  const beat = Math.floor(t + 1e-6);
+  const frac = t - beat;
+  const fine = times.some((x) => Math.floor(x + 1e-6) === beat && [1, 3].includes(Math.round((x - beat) * 4)) && Math.abs((x - beat) * 4 - Math.round((x - beat) * 4)) < 0.05);
+  if (fine) return Math.round(frac * 4) % 2 ? 'u' : 'd';
+  const triplet = times.filter((x) => Math.floor(x + 1e-6) === beat).length === 3;
+  if (triplet) return Math.abs(frac - 1 / 3) < 0.05 ? 'u' : 'd';
+  return frac < 0.05 ? 'd' : 'u';
+}
+
 /** Picking hand. Guitar: thumb owns the bass strings on the beat, fingers share the rest. Bass: strict index-middle alternation. */
 export function pickingHand(score, { fingers = 3 } = {}) {
   const out = new Map();
@@ -188,11 +205,24 @@ export function pickingHand(score, { fingers = 3 } = {}) {
     score.bars.forEach((bar, bi) => bar.notes.forEach((n) => {
       const at = bi * score.beats + n.t;
       if (at - end >= score.beats) last = 'm'; // a long rest resets to index
-      if (n.tech === 'h' || n.tech === 'p' || n.tech === '/' || n.tech === '\\') return;
+      if (isSlur(n)) return;
       last = last === 'm' ? 'i' : 'm';
       out.set(n, last);
       end = at;
     }));
+    return out;
+  }
+  if (score.hand && score.hand !== 'fingers') {
+    for (const bar of score.bars) {
+      const times = [...new Set(bar.notes.map((n) => n.t))];
+      for (const n of bar.notes) {
+        if (isSlur(n)) continue;
+        // Hybrid: the pick takes the lowest string of a pair and the middle and ring fingers take the rest.
+        const under = bar.notes.filter((m) => m.t === n.t && m.s > n.s).length;
+        const pair = score.hand === 'hybrid' && bar.notes.some((m) => m !== n && m.t === n.t);
+        out.set(n, n.r ?? (pair ? ['d', 'm', 'a'][under] ?? 'a' : pickStroke(n.t, times)));
+      }
+    }
     return out;
   }
   for (const bar of score.bars) {
@@ -210,7 +240,7 @@ export function pickingHand(score, { fingers = 3 } = {}) {
     const strings = [...new Set(treble.map((n) => n.s))].sort((a, b) => b - a);
     const names = fingers === 2 ? ['i', 'm', 'm', 'm'] : strings.length <= 2 ? ['i', 'm'] : ['i', 'm', 'a', 'a'];
     for (const n of bar.notes) {
-      if (n.tech === 'h' || n.tech === 'p' || n.tech === '/' || n.tech === '\\') continue;
+      if (isSlur(n)) continue;
       if (n.r) out.set(n, n.r);
       else if (isThumb(n)) out.set(n, 'p');
       else {
@@ -223,6 +253,13 @@ export function pickingHand(score, { fingers = 3 } = {}) {
   return out;
 }
 
+/** The 'thumb' part is whatever plays underneath: the thumb itself, the bass notes of a boom-chuck, or the pick in hybrid picking. */
+function lowPart(score, bar, n, r) {
+  if (score.hand === 'hybrid') return r !== 'm' && r !== 'a';
+  if (score.hand === 'strum') return n.s >= 4 && !bar.notes.some((m) => m !== n && m.t === n.t);
+  return r === 'p';
+}
+
 /** Fill in r and l on every note of a score, keeping any the author wrote. */
 export function annotate(score, opts) {
   const left = fingerScore(score);
@@ -230,7 +267,7 @@ export function annotate(score, opts) {
   const bars = score.bars.map((b) => ({
     ...b,
     notes: b.notes.map((n) => {
-      const own = score.inst === 'guitar' && right.get(n) === 'p' ? 'thumb' : 'finger';
+      const own = n.part ?? (score.inst === 'guitar' && lowPart(score, b, n, right.get(n)) ? 'thumb' : 'finger');
       return { ...n, l: n.l ?? left.fingers.get(n) ?? null, r: n.r ?? right.get(n) ?? null, part: own };
     }),
   }));
@@ -268,7 +305,9 @@ export function refret(score, { maxFret = 12 } = {}) {
       if (!prev) { st.total = st.cost; st.from = null; return; }
       let best = null;
       for (const p of prev) {
-        const total = p.total + st.cost + (p.hand && st.sh ? moveCost(p.hand, st.sh) : 0);
+        // A hammer, pull or slide only exists on one string, going the way it was written.
+        const broken = e.notes.some((n, k) => isSlur(n) && !p.c.some((q) => q.s === st.c[k].s && Math.sign(st.c[k].f - q.f) === (n.tech === 'h' || n.tech === '/' ? 1 : -1)));
+        const total = p.total + st.cost + (broken ? 1000 : 0) + (p.hand && st.sh ? moveCost(p.hand, st.sh) : 0);
         if (!best || total < best.total) best = { total, p };
       }
       st.total = best.total; st.from = best.p;
@@ -279,6 +318,7 @@ export function refret(score, { maxFret = 12 } = {}) {
   }
   if (!prev) return null;
   let node = prev.reduce((a, b) => (b.total < a.total ? b : a));
+  if (node.total >= 1000) return null;
   const chosen = [];
   while (node) { chosen.unshift(node.c); node = node.from; }
   let moved = 0;
@@ -286,7 +326,7 @@ export function refret(score, { maxFret = 12 } = {}) {
   events.forEach((e, i) => e.notes.forEach((n, k) => {
     const p = chosen[i][k];
     if (p.s !== n.s || p.f !== n.f) moved++;
-    bars[e.bi].notes.push({ t: n.t, d: n.d, s: p.s, f: p.f, ...(n.tech ? { tech: n.tech } : {}) });
+    bars[e.bi].notes.push({ t: n.t, d: n.d, s: p.s, f: p.f, ...(n.tech ? { tech: n.tech } : {}), ...(n.by ? { by: n.by } : {}) });
   }));
   if (!moved) return null;
   const next = { ...score, bars };
@@ -300,7 +340,7 @@ const FINGER_WORD = { 1: 'index', 2: 'middle', 3: 'ring', 4: 'little' };
 export function explain(annotated) {
   const { hardest, impossible, stretch } = annotated.report;
   if (impossible.length) return `Bar ${impossible[0].bar + 1} asks for a stretch I can't find a fingering for. The tab may be wrong there, or it needs a capo or another tuning.`;
-  if (!hardest || hardest.cost < 0.8) return 'The left hand barely moves here. Put all your attention on the picking hand.';
+  if (!hardest || hardest.cost < 0.8) return `The left hand barely moves here. Put all your attention on the ${annotated.hand === 'strum' ? 'strumming' : 'picking'} hand.`;
   const bar = hardest.bar + 1;
   const change = hardest.from && hardest.to && hardest.from !== hardest.to ? `the change from ${hardest.from} to ${hardest.to}` : 'the left-hand move';
   return `The hardest spot is bar ${bar}: ${change}.${stretch ? ' There is a real stretch in this piece, so warm up first.' : ''}`;

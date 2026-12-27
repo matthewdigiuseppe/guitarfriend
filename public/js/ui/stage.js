@@ -1,7 +1,7 @@
 // The tab stage. The strings stay put and ring; the tab slides along them at the speed of the music
 // and passes over a pickup, which is the moment to play it.
 import { cssVar, calm } from './dom.js';
-import { flatNotes } from '../music/score.js';
+import { flatNotes, techWord, isStroke } from '../music/score.js';
 
 const ZOOMS = [0.7, 0.85, 1, 1.25, 1.55];
 export class Stage {
@@ -17,6 +17,15 @@ export class Stage {
   destroy() { cancelAnimationFrame(this.raf); this.raf = 0; this.ro.disconnect(); }
   setScore(score) {
     this.score = score; this.notes = flatNotes(score); this.strings = score.tuning.length;
+    for (const n of this.notes) {
+      const mates = this.notes.filter((m) => m.at === n.at);
+      // One stroke across several strings gets one arrow, under the lowest of them.
+      n.sign = n.r && !mates.some((m) => m.r === n.r && m.s > n.s) ? n.r : null;
+      n.stack = new Set(mates.filter((m) => m.r && m.r !== n.r && m.s > n.s).map((m) => m.r)).size;
+      n.word = n.acc && !n.tech && mates.some((m) => m.acc && m.s < n.s) ? null : techWord(n);
+    }
+    this.misses = score.bars.flatMap((b, i) => (b.miss ?? []).map((m) => ({ at: i * score.beats + m.t, sign: m.r })));
+    this.late = score.swing ? 2 / 3 : 0.5;
     this.buzz = Array.from({ length: this.strings }, () => ({ amp: 0, at: 0 }));
     this.size();
   }
@@ -84,7 +93,7 @@ export class Stage {
         for (let i = 0; i < beats; i++) {
           const bx = X(at + i); const now = !counting && Math.floor(beat) === at + i;
           g.fillStyle = now ? c.ink : c.soft; g.fillText(i + 1, bx, first - 24);
-          g.fillStyle = c.line; g.fillRect(X(at + i + 0.5) - 1, first - 30, 2, 5);
+          g.fillStyle = c.line; g.fillRect(X(at + i + this.late) - 1, first - 30, 2, 5);
         }
       }
     }
@@ -137,13 +146,15 @@ export class Stage {
       g.strokeStyle = hit > 0 ? c.gold : c.guard; g.lineWidth = hit > 0 ? 3.5 : 2; g.stroke();
       g.fillStyle = c.onMark; g.textAlign = 'center'; g.font = mono(Math.round(this.r * 1.18), 800);
       g.fillText(n.tech === 'x' ? 'x' : n.f, x, y + this.r * 0.42);
-      if (showL && n.l && n.f > 0) { g.font = mono(13, 700); g.fillStyle = c.ink; g.fillText(n.l, x + this.r + 6, y - this.r * 0.55); }
-      if (n.tech === 'h' || n.tech === 'p') { g.font = mono(13, 700); g.fillStyle = c.ink; g.fillText(n.tech === 'h' ? 'hammer' : 'pull', x, y - this.r - 5); }
-      if (showR && n.r) {
-        const stack = this.notes.filter((m) => m.at === n.at && m.s > n.s && m.r !== n.r).length;
-        g.font = mono(15, 700); g.fillStyle = col; g.fillText(n.r, x, last + 32 + stack * 16);
-      }
+      if (showL && n.l && n.f > 0) { g.font = mono(13, 700); g.fillStyle = c.ink; g.fillText(n.l, x + this.r + 6, n.word ? y + this.r * 0.95 : y - this.r * 0.55); }
+      if (n.word) { g.font = mono(n.word === '>' ? 17 : 13, 700); g.fillStyle = c.ink; g.fillText(n.word, x, y - this.r - 5); }
+      if (showR && n.sign) this.sign(n.sign, x, last + 28 + n.stack * 17, col, mono(15, 700));
       g.globalAlpha = 1;
+    }
+    if (showR) for (let k = kMin; k <= kMax; k++) for (const m of this.misses) {
+      const x = X(m.at + k * L);
+      if (m.at < a - 1e-6 || m.at >= b - 1e-6 || x < -20 || x > w + 20) continue;
+      g.globalAlpha = 0.45; this.sign(m.sign, x, last + 28, c.soft); g.globalAlpha = 1;
     }
     this.last = player.playing ? beat : null;
 
@@ -152,6 +163,15 @@ export class Stage {
       g.font = `${Math.round(H * 0.5)}px ${cssVar('--display')}`; g.textAlign = 'center'; g.fillStyle = c.gold;
       g.fillText(said, this.x0, (first + last) / 2 + H * 0.17);
     }
+  }
+  /** What the picking hand does: an arrow for a stroke, a letter for a finger. */
+  sign(r, x, y, col, font) {
+    const g = this.g;
+    if (!isStroke(r)) { g.font = font; g.textAlign = 'center'; g.fillStyle = col; g.fillText(r, x, y + 5); return; }
+    const k = r === 'd' ? 1 : -1;
+    g.strokeStyle = col; g.lineWidth = 2.6; g.lineCap = g.lineJoin = 'round';
+    g.beginPath(); g.moveTo(x, y - 8 * k); g.lineTo(x, y + 8 * k); g.moveTo(x - 5, y + 3 * k); g.lineTo(x, y + 8 * k); g.lineTo(x + 5, y + 3 * k); g.stroke();
+    g.lineCap = 'butt'; g.lineJoin = 'miter';
   }
   pickup(first, last, on) {
     const g = this.g; const w = 40; const x = this.x0 - w / 2; const y = first - 17; const h = last - first + 34;

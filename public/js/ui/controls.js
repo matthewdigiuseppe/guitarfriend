@@ -20,11 +20,11 @@ export function knob({ label, min, max, step = 1, value, oninput, text = String 
   return { el, set: (n) => put(n, false) };
 }
 
-/** Three-way blade switch. A radio group underneath, so it works with keys and screen readers. */
+/** Blade switch with three positions or more. A radio group underneath, so it works with keys and screen readers. */
 export function blade({ label, options, value, onchange }) {
   const name = 'blade-' + label.toLowerCase().replace(/\W+/g, '-');
   const tip = h('span', { class: 'blade-tip', 'aria-hidden': 'true' });
-  const el = h('fieldset', { class: 'blade' }, h('legend', { class: 'sr' }, label), h('span', { class: 'blade-slot', 'aria-hidden': 'true' }, tip),
+  const el = h('fieldset', { class: 'blade', style: { '--ways': options.length } }, h('legend', { class: 'sr' }, label), h('span', { class: 'blade-slot', 'aria-hidden': 'true' }, tip),
     h('span', { class: 'blade-names' }, options.map(([id, text]) => h('label', {}, h('input', { type: 'radio', name, id: `${name}-${id}`, value: id, checked: id === value, onchange: () => { set(id); onchange(id); } }), h('span', {}, text)))));
   function set(id) {
     const i = options.findIndex(([o]) => o === id);

@@ -1,0 +1,59 @@
+// Turns an id into something the practice screen can play, with a band to match.
+// Song ids carry the way they are played: s-red-river is fingerpicked, s-red-river--strum is strummed.
+import { SONGS } from './songs.js';
+import { COURSES } from './lessons.js';
+import { pickProgression, bassLine } from '../music/score.js';
+import { STRUMS, strumProgression } from '../music/strum.js';
+
+export const WAYS = { fingers: 'Fingerpicked', strum: 'Strummed', pick: 'Melody with a pick' };
+const withWay = (id, way) => (way && way !== 'fingers' ? `${id}--${way}` : id);
+const split = (id) => { const m = /^(.+)--(strum|pick)$/.exec(id); return m ? { base: m[1], way: m[2] } : { base: id, way: 'fingers' }; };
+
+/** The id that plays a built-in song the way a course would, or the nearest way it has. */
+export const songRef = (song, course) => withWay('s-' + song.id, course.inst === 'bass' ? null : bestWay(song.ways, course.way));
+const bestWay = (ways, want) => (ways.includes(want) ? want : want === 'fingers' && ways.includes('pick') ? 'pick' : ways[0]);
+
+/** Who plays along. A single line needs chords under it as well as a bass; a guitar part with its own chords only needs the bass. */
+export function bandFor(chords, { inst, hand = 'fingers', beats = 4, bpm, title }) {
+  const o = { beats, bpm, title };
+  if (inst === 'bass') return [pickProgression(chords.map((c) => (Array.isArray(c) ? c[0] : c)), { pattern: 'answer', ...o })];
+  const bass = bassLine(chords, o);
+  return hand === 'pick' || hand === 'hybrid' ? [bass, strumProgression(chords, { pattern: beats === 3 ? 'waltz' : 'boom', bpm, title })] : [bass];
+}
+const chordsOf = (score) => score.bars.map((b) => { const c = b.chord.split(' '); return c.length > 1 ? c : c[0]; });
+
+export function findLesson(id, inst) {
+  const course = COURSES.find((c) => c.inst === inst && c.lessons.some((l) => l.id === id));
+  if (!course) return null;
+  const lesson = course.lessons.find((l) => l.id === id); const { score } = lesson;
+  const band = score.bars.every((b) => b.chord) ? bandFor(chordsOf(score), { inst, hand: score.hand, beats: score.beats, bpm: lesson.goal, title: lesson.title }) : [];
+  return { ...lesson, built: true, band, course: course.id };
+}
+
+export function findSong(id, inst) {
+  const { base, way: asked } = split(id.replace(/^s-/, ''));
+  const song = SONGS.find((x) => x.id === base);
+  if (!song) return null;
+  const way = inst === 'bass' ? null : bestWay(song.ways, asked);
+  const score = inst === 'bass' ? song.bass : song[way === 'fingers' ? 'guitar' : way];
+  const band = inst === 'bass' ? [song.guitar] : bandFor(song.chords, { inst, hand: score.hand, bpm: song.bpm, title: song.title });
+  return { id: withWay('s-' + song.id, way), title: song.title, score, band, goal: song.bpm, bpm: Math.round(song.bpm * 0.65), note: way === 'strum' ? null : song.note, built: true, way, ways: way && waysFor('s-' + song.id, song.ways) };
+}
+const waysFor = (id, ways) => ways.map((w) => ({ way: w, name: WAYS[w], id: withWay(id, w) }));
+
+/** A saved song turned into something the practice screen can play. */
+export function customItem(song, inst, asked = null) {
+  if (song.kind === 'chart') {
+    const own = STRUMS[song.pattern] ? 'strum' : 'fingers'; const way = asked ?? own;
+    const beats = STRUMS[song.pattern]?.beats ?? 4; const o = { title: song.title, bpm: song.bpm };
+    const guitar = way === 'strum' ? strumProgression(song.chords, { pattern: own === 'strum' ? song.pattern : 'boomer', ...o }) : pickProgression(song.chords, { pattern: own === 'fingers' ? song.pattern ?? 'travis' : 'travis', beats, ...o });
+    const bass = bassLine(song.chords, { beats, ...o });
+    return { id: way === own ? song.id : `${song.id}--${way === 'fingers' ? 'roll' : way}`, song, title: song.title, score: inst === 'bass' ? bass : guitar, band: [inst === 'bass' ? guitar : bass], goal: song.bpm, bpm: Math.max(40, Math.round(song.bpm * 0.7)), note: song.capo ? `Capo at fret ${song.capo}.` : null, warn: 'One bar per chord, guessed from the sheet. Check it against the recording.', built: true,
+      ...(inst === 'guitar' ? { way, ways: ['fingers', 'strum'].map((w) => ({ way: w, name: WAYS[w], id: w === own ? song.id : `${song.id}--${w === 'fingers' ? 'roll' : w}` })) } : {}) };
+  }
+  return { id: song.id, title: song.title, score: song.score, band: [], goal: song.bpm, bpm: Math.max(40, Math.round(song.bpm * 0.7)), note: song.note ?? (song.score.capo ? `Capo at fret ${song.score.capo}.` : null), warn: song.kind === 'tab' ? 'The rhythm is estimated from the spacing of the tab. Trust your ear over it.' : song.warn };
+}
+export function findCustom(id, inst, songs) {
+  const m = /^(.+)--(strum|roll)$/.exec(id); const song = songs[m ? m[1] : id];
+  return song && !song.removed ? customItem(song, inst, m ? (m[2] === 'roll' ? 'fingers' : 'strum') : null) : null;
+}

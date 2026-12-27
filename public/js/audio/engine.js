@@ -1,7 +1,7 @@
 // Web Audio output and the transport clock.
 import { renderPluck, renderDrum } from './synth.js';
 import { midiToFreq } from '../music/theory.js';
-import { flatNotes, noteMidi, scoreBeats } from '../music/score.js';
+import { flatNotes, soundNotes, noteMidi, scoreBeats } from '../music/score.js';
 
 export class Engine {
   constructor() { this.cache = new Map(); this.strings = new Map(); this.volume = 0.8; }
@@ -16,7 +16,10 @@ export class Engine {
       const air = ctx.createBiquadFilter(); air.type = 'highshelf'; air.frequency.value = 5200; air.gain.value = -5;
       const comp = ctx.createDynamicsCompressor(); comp.threshold.value = -16; comp.ratio.value = 3;
       this.bus = body;
-      body.connect(air); air.connect(comp); comp.connect(this.master); this.master.connect(ctx.destination);
+      body.connect(air); air.connect(comp); comp.connect(this.master);
+      // A full band plus six ringing strings can go over the top, so the last stage catches the peaks.
+      const limit = ctx.createDynamicsCompressor(); limit.threshold.value = -4; limit.knee.value = 2; limit.ratio.value = 20; limit.attack.value = 0.002; limit.release.value = 0.12;
+      this.out = limit; this.master.connect(limit); limit.connect(ctx.destination);
     }
     return this._ctx;
   }
@@ -44,7 +47,7 @@ export class Engine {
     return this.buffer(`${inst}${midi}${tone}`, (sr) => renderPluck(midiToFreq(midi), sr, { tone, dark: inst === 'bass' ? 0.62 : midi < 55 ? 0.42 : 0.3, seconds: tone === 'open' ? 3 : 0.9, seed: midi + 3 }));
   }
   /** voice identifies the physical string, so a new note stops the old one the way a real string does. */
-  pluck(midi, when = 0, { gain = 0.5, inst = 'guitar', tech = null, voice = null, hold = null } = {}) {
+  pluck(midi, when = 0, { gain = 0.5, inst = 'guitar', tech = null, voice = null, hold = null, by = 0, from = 0 } = {}) {
     const ctx = this.ctx;
     const at = Math.max(when, ctx.currentTime);
     const src = ctx.createBufferSource();
@@ -54,6 +57,10 @@ export class Engine {
     const soft = tech === 'h' || tech === 'p' || tech === '/' || tech === '\\';
     g.gain.setValueAtTime(soft ? 0.0001 : gain, at);
     if (soft) g.gain.exponentialRampToValueAtTime(gain * 0.75, at + 0.018);
+    // Bends and slides move the pitch of a string that is already ringing.
+    const rate = src.playbackRate;
+    if (by) { rate.setValueAtTime(1, at + 0.05); rate.exponentialRampToValueAtTime(2 ** (by / 12), at + 0.05 + 0.09 * by); }
+    if (from) { rate.setValueAtTime(2 ** (from / 12), at); rate.exponentialRampToValueAtTime(1, at + 0.04 + 0.02 * Math.abs(from)); }
     src.connect(g); g.connect(this.bus);
     src.start(at);
     if (voice) {
@@ -93,8 +100,8 @@ export class Player {
   load(score, band = []) {
     this.stop();
     this.score = score; this.band = band;
-    this.notes = flatNotes(score);
-    this.bandNotes = band.flatMap((b, i) => flatNotes(b).map((n) => ({ ...n, src: b, idx: i })));
+    this.notes = soundNotes(score);
+    this.bandNotes = band.flatMap((b, i) => soundNotes(b).map((n) => ({ ...n, src: b, idx: i })));
     this.loop = [0, scoreBeats(score)];
     this.looped = false;
     this.rest = 0;
@@ -183,16 +190,18 @@ export class Player {
     }
     if (counting) return;
     if (mix.band) {
-      const half = Math.ceil((b0 - 0.5) - 1e-6) + 0.5;
+      const late = score.swing ? 2 / 3 : 0.5; const half = Math.ceil((b0 - late) - 1e-6) + late;
       if (inside(half)) e.drum('tick', when(half), 0.5);
-      for (const n of this.bandNotes) if (inside(n.at)) e.pluck(noteMidi(n.src, n), when(n.at), { gain: n.src.inst === 'bass' ? 0.62 : 0.2, inst: n.src.inst, tech: n.tech, voice: `band${n.idx}-${n.s}`, hold: n.src.inst === 'bass' ? n.d * spb * 0.9 : null });
+      for (const n of this.bandNotes) if (inside(n.at)) e.pluck(noteMidi(n.src, n), when(n.at) + (n.lag ?? 0), { gain: n.src.inst === 'bass' ? 0.62 : n.sweep ? 0.13 : 0.2, inst: n.src.inst, tech: n.tech, voice: `band${n.idx}-${n.s}`, hold: n.src.inst === 'bass' ? n.d * spb * 0.9 : n.sweep ? spb * 0.55 : null });
     }
     for (const n of this.notes) {
       if (!inside(n.at)) continue;
       const thumb = n.part === 'thumb';
       if (score.inst === 'bass' ? !mix.finger : thumb ? !mix.thumb : !mix.finger) continue;
-      const gain = score.inst === 'bass' ? 0.8 : thumb ? 0.46 : n.voice === 'melody' ? 0.62 : 0.5;
-      e.pluck(noteMidi(score, n), when(n.at), { gain, inst: score.inst, tech: n.tech, voice: 'me' + n.s, hold: score.inst === 'bass' ? n.d * spb * 0.92 : null });
+      // A strum is many strings, so each one is quieter. Picked lines stop when the written note does; chords ring on.
+      const line = score.hand === 'pick' || score.hand === 'hybrid';
+      const base = score.inst === 'bass' ? 0.8 : n.sweep ? 0.5 * Math.sqrt(2 / n.sweep) : thumb && !line ? 0.46 : n.voice === 'melody' || line ? 0.62 : 0.5;
+      e.pluck(noteMidi(score, n), when(n.at) + (n.lag ?? 0), { gain: base * (n.acc ? 1.35 : 1), inst: score.inst, tech: n.tech, voice: 'me' + n.s, by: n.by ?? 0, from: n.from ?? 0, hold: score.inst === 'bass' ? n.d * spb * 0.92 : line ? n.d * spb : null });
     }
   }
   /** Where the ear is right now. counting is how many beats remain before the music starts, or 0. */

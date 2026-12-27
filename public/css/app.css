@@ -58,6 +58,10 @@ main{flex:1;padding-bottom:24px}
 .now .slot{box-shadow:0 0 0 4px var(--wood-ink),0 7px 0 4px #0003;background:linear-gradient(118deg,#fff 0 20%,#f7f0f4 40%,#fffdf6 60%,#f1f7f8 80%,#fff)}
 .played .slot{background:#e0c496;box-shadow:0 0 0 1px #0002}
 
+/* ways to play a song */
+.ways{display:flex;flex-wrap:wrap;gap:6px;max-width:1240px;margin:0 auto 12px;padding:0 var(--gut)}
+.ways button{background:var(--deep);color:#fff;padding:6px 14px;font-weight:600;font-size:15px;border-radius:22px}.ways button[aria-pressed=true]{background:#fff;color:#260a15}
+
 /* pickguard panels */
 .guard{max-width:1240px;margin:clamp(20px,3vw,36px) auto 0;padding:clamp(20px,3vw,34px) var(--gut);background:var(--guard);box-shadow:0 0 0 2px var(--guard),0 0 0 4px var(--ink),0 0 0 6px var(--guard),0 14px 30px -8px #0008}
 @media(min-width:1290px){.guard{border-radius:22px 60px 22px 22px;padding-inline:44px}}
@@ -80,7 +84,7 @@ main{flex:1;padding-bottom:24px}
 .phead{fill:var(--gold);opacity:0}.on .phead{opacity:.55}
 .pchord{font:800 19px var(--sans);fill:var(--ink)}.pnum,.neck-num{font:600 14px var(--sans);fill:var(--soft)}
 .mark text{font:750 14.5px var(--sans);fill:var(--on-mark)}.mark .small,.mark text.small{font-size:13px}
-.mark .pfinger{font:700 13px var(--sans);fill:var(--ink)}.mark .ppick{font:700 14px var(--sans)}.mark .ppick-thumb{fill:var(--thumb)}.mark .ppick-finger{fill:var(--finger)}
+.mark .pfinger{font:700 13px var(--sans);fill:var(--ink)}.mark .ppick{font:700 14px var(--sans)}.mark .ptech{font:700 12px var(--sans);fill:var(--ink)}.arrow{fill:none;stroke-width:2.4;stroke-linecap:round;stroke-linejoin:round}.mark-thumb .arrow{stroke:var(--thumb)}.mark-finger .arrow{stroke:var(--finger)}.pmiss{stroke:var(--soft);opacity:.55}.mark .ppick-thumb{fill:var(--thumb)}.mark .ppick-finger{fill:var(--finger)}
 .mark-thumb>:is(rect,circle){fill:var(--thumb)}.mark-finger>:is(rect,circle){fill:var(--finger)}
 .mark-root>circle{fill:var(--field);stroke:#fff;stroke-width:2}.mark-root text{fill:#fff}
 .mark-tone>circle{fill:var(--gold);stroke:#fff;stroke-width:2}.mark-tone text{fill:var(--wood-ink)}
@@ -95,9 +99,9 @@ main{flex:1;padding-bottom:24px}
 .plate::before{left:14px}.plate::after{right:14px}
 .blade{border:0;margin:0;padding:0;display:grid;justify-items:stretch;gap:2px}
 .blade-slot{position:relative;height:16px;margin:8px 32px 0;border-radius:4px;background:#17151a;box-shadow:inset 0 2px 4px #000}
-.blade-tip{position:absolute;top:-11px;left:calc(var(--at)*50%);width:26px;height:38px;margin-left:-13px;border-radius:9px 9px 12px 12px;background:linear-gradient(90deg,#3a363e,#131116 40%,#000);box-shadow:0 5px 7px #0007;transition:left .16s cubic-bezier(.3,1.4,.6,1)}
+.blade-tip{position:absolute;top:-11px;left:calc(var(--at)/(var(--ways) - 1)*100%);width:26px;height:38px;margin-left:-13px;border-radius:9px 9px 12px 12px;background:linear-gradient(90deg,#3a363e,#131116 40%,#000);box-shadow:0 5px 7px #0007;transition:left .16s cubic-bezier(.3,1.4,.6,1)}
 .blade.off .blade-tip{opacity:.4}
-.blade-names{display:grid;grid-template-columns:repeat(3,72px);text-align:center}
+.blade-names{display:grid;grid-template-columns:repeat(var(--ways),72px);text-align:center}
 .blade-names label{cursor:pointer;min-height:44px;display:grid;align-items:end;padding-bottom:3px;margin-top:-10px;position:relative}
 .blade-names input{position:absolute;opacity:0;inset:0;cursor:pointer}.blade-names span{font-weight:600;font-size:15px}.blade-names input:checked+span{font-weight:800;text-decoration:underline 3px;text-underline-offset:4px}.blade-names input:focus-visible+span{outline:3px solid #1c1a20;border-radius:4px}
 .plate-tempo{display:flex;align-items:center;gap:8px;justify-content:center}
@@ -229,3 +233,8 @@ select{width:auto;padding-right:8px;max-width:100%}
 .capo-side{margin-top:28px}
 .striprow{display:flex;gap:10px;align-items:center}.stripwrap{flex:1}.whole{flex:none}
 @media(max-width:620px){.striprow{flex-direction:column;align-items:stretch}.whole{align-self:start}}
+
+/* the course selector: the same blade switch, on its own strip of chrome */
+.plate.selector{display:block;width:fit-content;padding:10px 44px 4px;margin-bottom:20px}
+.selector .blade-names{grid-template-columns:repeat(var(--ways),104px)}.selector .blade-slot{margin-inline:52px}.selector .blade-names span{font-size:16px}
+@media(max-width:560px){.plate.selector{width:auto;margin-inline:var(--gut);padding:10px 6px 2px;border-radius:26px}.selector::before,.selector::after{display:none}.selector .blade-names{grid-template-columns:repeat(var(--ways),1fr)}.selector .blade-slot{margin-inline:calc(50%/var(--ways))}}

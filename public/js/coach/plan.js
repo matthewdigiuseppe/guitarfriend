@@ -32,18 +32,18 @@ export function grade(progress, lesson, mark, now) {
 }
 
 /**
- * Today's five blocks. The current lesson appears twice with something else in between,
+ * Today's five blocks. others: lessons from the player's other courses, which come back for review when they are due. The current lesson appears twice with something else in between,
  * because short, interleaved returns did better than one long block in the (few, small) studies of musicians.
  */
-export function planSession({ course, progress, songs, now }) {
-  const minutes = course[0].id.startsWith('b') ? 2 : 3;
+export function planSession({ course, others = [], progress, songs, now, minutes = 3 }) {
   const at = course.findIndex((l) => !isLearned(progress[l.id], l));
   const current = course[at === -1 ? course.length - 1 : at];
   const known = course.filter((l) => l !== current && progress[l.id]?.runs);
   const due = known.filter((l) => progress[l.id].dueAt <= now).sort((a, b) => progress[a.id].dueAt - progress[b.id].dueAt);
   const oldest = [...known].sort((a, b) => progress[a.id].lastAt - progress[b.id].lastAt);
   const warm = due[0] ?? oldest[0] ?? course[0];
-  const review = due.find((l) => l !== warm) ?? oldest.find((l) => l !== warm) ?? null;
+  const away = others.filter((l) => progress[l.id]?.runs && progress[l.id].dueAt <= now).sort((a, b) => progress[a.id].dueAt - progress[b.id].dueAt)[0];
+  const review = due.find((l) => l !== warm) ?? away ?? oldest.find((l) => l !== warm) ?? null;
   const reach = songs.filter((s) => s.level <= 1 + Math.floor(Math.max(0, at === -1 ? course.length : at) / 4));
   const song = reach.length ? reach[Math.floor(now / DAY) % reach.length] : songs[0];
   const blocks = [];
@@ -51,7 +51,7 @@ export function planSession({ course, progress, songs, now }) {
   const upNext = course[course.indexOf(current) + 1] ?? null;
   if (warm !== current) add('warm', warm, 'Warm up with one you know');
   add('new', current, progress[current.id]?.runs ? 'Pick up where you left off' : 'New today');
-  if (review) add('review', review, 'Not seen for a while');
+  if (review) add('review', review, review === away ? 'From your other course' : 'Not seen for a while');
   else if (upNext) add('next', upNext, 'Something different, on purpose');
   else add('song', song, 'A tune in between');
   add('new', current, 'Back to it, after the gap');

@@ -1,6 +1,8 @@
 import { h, fill } from '../ui/dom.js';
 import { SONGS, TAB_SITES } from '../content/songs.js';
-import { PATTERNS, pickProgression, bassLine } from '../music/score.js';
+import { PATTERNS } from '../music/score.js';
+import { STRUMS } from '../music/strum.js';
+import { WAYS, songRef } from '../content/find.js';
 import { detectKind, parseTab, extractChords, parseCapo } from '../music/tabparse.js';
 import { annotate } from '../music/fingering.js';
 import { coachProblem } from '../coach/coach.js';
@@ -20,7 +22,7 @@ export function songsView(app) {
     const level = { 1: 'Gentle', 2: 'Middling', 3: 'Busy' };
     fill(list,
       mine.map((x) => row(x.id, x.title, x.kind === 'chart' ? `Your chord chart, ${x.chords.length} bars` : x.kind === 'coach' ? 'Written by the coach' : 'Your tab', h('button', { type: 'button', class: 'quiet', 'aria-label': `Remove ${x.title}`, onclick: () => { store.removeSong(x.id); draw(); app.toast(`Removed ${x.title}.`, { action: ['Undo', () => { store.addSong(x); draw(); }] }); } }, 'Remove'))),
-      SONGS.map((x) => row('s-' + x.id, x.title, `${x.credit}. ${level[x.level]}, key of ${x.key}, ${x.bpm} beats a minute`)));
+      SONGS.map((x) => row(songRef(x, app.course), x.title, [`${x.credit}. ${level[x.level]}, key of ${x.key}, ${x.bpm} beats a minute.`, inst === 'guitar' && ` ${x.ways.map((w, i) => (i ? WAYS[w].toLowerCase() : WAYS[w])).join(', ')}.`])));
   }
   draw();
 
@@ -28,8 +30,9 @@ export function songsView(app) {
   const box = h('textarea', { id: 'tab-text', rows: 9, spellcheck: 'false', autocapitalize: 'off', placeholder: EXAMPLE, oninput: look });
   const title = h('input', { id: 'tab-title', type: 'text', maxlength: 60, placeholder: 'Untitled', autocomplete: 'off' });
   const bpm = h('input', { id: 'tab-bpm', type: 'number', min: 40, max: 220, value: 90, inputmode: 'numeric' });
-  const pattern = h('select', { id: 'tab-pattern' }, Object.entries(PATTERNS).map(([k, p]) => h('option', { value: k }, p.name))); pattern.value = 'travis';
-  const patternRow = h('label', { class: 'field' }, h('span', {}, 'Picking pattern'), pattern);
+  const group = (label, list) => h('optgroup', { label }, Object.entries(list).map(([k, p]) => h('option', { value: k }, p.name)));
+  const pattern = h('select', { id: 'tab-pattern' }, group('Fingerpicked', PATTERNS), group('Strummed', STRUMS)); pattern.value = app.course.way === 'fingers' ? 'travis' : 'boom';
+  const patternRow = h('label', { class: 'field' }, h('span', {}, 'Pattern'), pattern);
   const report = h('p', { class: 'report', role: 'status' });
   const save = h('button', { type: 'button', class: 'big', id: 'tab-save', disabled: true, onclick: add }, 'Add and play');
   let ready = null;
@@ -79,7 +82,7 @@ export function songsView(app) {
     if (busy) { busy.abort(); return; }
     busy = new AbortController(); askGo.textContent = 'Stop'; askSay.textContent = 'Writing. This takes a little while.';
     try {
-      const { score, tip, checked } = await app.coach.compose(ask.value, inst, app.levelWords(), busy.signal);
+      const { score, tip, checked } = await app.coach.compose(ask.value, inst, app.levelWords(), busy.signal, app.course.id);
       const song = store.addSong({ id: 'u' + Date.now().toString(36), kind: 'coach', inst, title: score.title, bpm: score.bpm, note: tip, score, warn: checked.dropped || checked.outside ? `Checked by the app: ${[checked.dropped && `${checked.dropped} impossible note${checked.dropped === 1 ? '' : 's'} removed`, checked.outside && `${checked.outside} of ${checked.total} notes outside ${checked.key}, which may be on purpose`].filter(Boolean).join(', ')}.` : null });
       app.open(song.id);
     } catch (e) { askSay.textContent = busy.signal.aborted ? 'Stopped.' : coachProblem(e); }
@@ -92,7 +95,7 @@ export function songsView(app) {
       h('section', {}, h('h2', {}, inst === 'bass' ? 'Play the bass part' : 'Pick one'), list),
       h('section', { class: 'import' },
         h('h2', {}, 'Bring your own'),
-        h('p', {}, 'Paste a tab or a chord sheet. You get finger positions, a picking pattern and a band. Tab sites don’t let apps copy from them, so the copying is yours to do.'),
+        h('p', {}, 'Paste a tab or a chord sheet. You get finger positions, a picking or strumming pattern and a band. Tab sites don’t let apps copy from them, so the copying is yours to do.'),
         h('label', { class: 'field' }, h('span', {}, 'Find a tab'), q), out,
         h('label', { class: 'field' }, h('span', {}, 'Tab or chords'), box),
         h('div', { class: 'fields' }, h('label', { class: 'field' }, h('span', {}, 'Title'), title), h('label', { class: 'field short' }, h('span', {}, 'Tempo'), bpm), patternRow),
@@ -100,14 +103,4 @@ export function songsView(app) {
         app.coach.provider && h('div', { class: 'compose' }, h('h2', {}, 'Have the coach write one'), h('p', {}, 'Claude drafts it. The app then checks that every note exists, fits the key and can be reached by a human hand.'), h('label', { class: 'field' }, h('span', {}, 'What would help you?'), ask), askGo, askSay))));
   look();
   return { el, hints: ['open Red River Valley', 'open Back Porch Roll', 'today'], context: () => ({ screen: 'songs', instrument: inst }), run: () => false };
-}
-
-/** A saved song turned into something the practice screen can play. */
-export function customItem(song, inst) {
-  if (song.kind === 'chart') {
-    const guitar = pickProgression(song.chords, { pattern: song.pattern ?? 'travis', title: song.title, bpm: song.bpm });
-    const bass = bassLine(song.chords, { title: song.title, bpm: song.bpm });
-    return { id: song.id, song, title: song.title, score: inst === 'bass' ? bass : guitar, band: [inst === 'bass' ? guitar : bass], goal: song.bpm, bpm: Math.max(40, Math.round(song.bpm * 0.7)), note: song.capo ? `Capo at fret ${song.capo}.` : null, warn: 'One bar per chord, guessed from the sheet. Check it against the recording.', built: true };
-  }
-  return { id: song.id, title: song.title, score: song.score, band: [], goal: song.bpm, bpm: Math.max(40, Math.round(song.bpm * 0.7)), note: song.note ?? (song.score.capo ? `Capo at fret ${song.score.capo}.` : null), warn: song.kind === 'tab' ? 'The rhythm is estimated from the spacing of the tab. Trust your ear over it.' : song.warn };
 }

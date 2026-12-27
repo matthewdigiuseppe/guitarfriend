@@ -116,8 +116,8 @@ export function parseCommand(raw) {
   if (/^(loop|repeat)( this| that)?( bar| measure)?$/.test(t)) return { type: 'loopHere' };
   if (/^(loop |practice |work on )?(the )?(hard|hardest|tricky|difficult) (part|bit|spot|bar|1)$/.test(t)) return { type: 'loopHard' };
 
-  if (/^(just |only )?(the )?thumb( only| alone)?$/.test(t) || /^(just|only) (the )?bass( notes)?$/.test(t)) return { type: 'parts', parts: 'thumb' };
-  if (/^(just |only )?(the )?(fingers|melody|treble)( only| alone)?$/.test(t)) return { type: 'parts', parts: 'fingers' };
+  if (/^(just |only )?(the )?thumb( only| alone)?$/.test(t) || /^(just|only) (the )?(bass( notes)?|pick)$/.test(t)) return { type: 'parts', parts: 'thumb' };
+  if (/^(just |only )?(the )?(fingers|melody|treble)( only| alone)?$/.test(t) || /^(just|only) (the )?(strums?|chords|chucks?)$/.test(t) || /^(just|only) me$/.test(t)) return { type: 'parts', parts: 'fingers' };
   if (/^(both|both parts|both hands|everything|all parts|together|thumb and fingers)$/.test(t)) return { type: 'parts', parts: 'both' };
   if (/^(just |only )?(the )?band( only| alone)?$/.test(t) || /^(mute me|leave me out|play without me)$/.test(t)) return { type: 'parts', parts: 'band' };
   if ((m = /^(band|backing|drums|click|metronome|count in|ghost)( on| off)$/.exec(t))) return { type: 'toggle', what: { band: 'band', backing: 'band', drums: 'band', click: 'click', metronome: 'click', 'count in': 'countIn' }[m[1]] ?? 'click', on: m[2] === ' on' };
@@ -136,6 +136,12 @@ export function parseCommand(raw) {
   if (/^(clean|got it|nailed it|that was clean|perfect|easy|too easy|good)$/.test(t)) return { type: 'rate', grade: 'clean' };
   if (/^(shaky|almost|nearly|ok ish|so so|not quite|close)$/.test(t)) return { type: 'rate', grade: 'shaky' };
   if (/^(lost it|missed it|too hard|messed up|i messed up|lost|bad)$/.test(t)) return { type: 'rate', grade: 'lost' };
+
+  if ((m = /^(?:open |switch to |teach me |learn |do |lets do )?(?:the )?(?:country )?(finger ?picking|finger ?style|travis picking|strumming|rhythm(?: guitar)?|flat ?picking|bluegrass(?: guitar)?|lead(?: guitar)?|soloing)(?: (?:course|lessons?))?$/.exec(t))) return { type: 'course', course: /^(finger|travis)/.test(m[1]) ? 'fingers' : /^(strum|rhythm)/.test(m[1]) ? 'strum' : /^(flat|blue)/.test(m[1]) ? 'flat' : 'lead' };
+  if ((m = /^(?:open |go to |play )?lesson (\d{1,2})$/.exec(t))) return Number(m[1]) >= 1 ? { type: 'lesson', n: Number(m[1]) } : null;
+  if (/^(strum it|strum this( song)?|play the chords|strummed)$/.test(t)) return { type: 'way', way: 'strum' };
+  if (/^((flat ?)?pick (it|the (melody|tune))|play the (melody|tune)|melody with a pick)$/.test(t)) return { type: 'way', way: 'pick' };
+  if (/^(finger ?pick (it|this( song)?)|finger ?picked)$/.test(t)) return { type: 'way', way: 'fingers' };
 
   if (/^(bass|bass mode|bass guitar|switch to bass|play bass)$/.test(t)) return { type: 'instrument', inst: 'bass' };
   if (/^(guitar|guitar mode|switch to guitar|play guitar)$/.test(t)) return { type: 'instrument', inst: 'guitar' };
@@ -168,7 +174,7 @@ export function parseCommand(raw) {
 
 /** Things worth saying on each screen, shown next to the microphone. */
 export const HINTS = {
-  today: ['start practice', 'tuner', 'show me G seven', 'bass mode'],
+  today: ['start practice', 'strumming', 'flatpicking', 'lead guitar', 'fingerpicking', 'lesson 2', 'tuner', 'bass mode'],
   todayBass: ['start practice', 'tuner', 'songs', 'guitar mode'],
   practice: ['play', 'slower', 'half speed', 'loop bar 2', 'just the thumb', 'clean', 'the hard part'],
   songs: ['open Red River Valley', 'back'],
@@ -181,9 +187,11 @@ export const HELP = [
   ['Play', ['play', 'stop', 'again']],
   ['Speed', ['slower', 'much faster', 'tempo 80', 'half speed', 'full speed']],
   ['Loop', ['loop bar 3', 'loop bars 2 to 4', 'the hard part', 'loop off']],
-  ['Parts', ['just the thumb', 'just the fingers', 'both', 'band on', 'click off']],
+  ['Parts', ['just the thumb', 'just the fingers', 'just the bass', 'just the strum', 'both', 'band on', 'click off']],
   ['View', ['moving', 'page', 'bigger', 'left hand fingers', 'no fingers']],
   ['After a run', ['clean', 'shaky', 'lost it', 'next']],
+  ['Courses', ['strumming', 'flatpicking', 'lead guitar', 'fingerpicking', 'lesson 3']],
+  ['Songs', ['open Old Joe Clark', 'strum it', 'pick the melody', 'fingerpick it']],
   ['Look something up', ['show me B flat minor', 'E minor pentatonic', 'key of D', 'jam in G']],
   ['Get about', ['today', 'songs', 'scales', 'theory', 'tuner', 'bass mode', 'guitar mode']],
   ['Coach', ['coach, why does my thumb rush?', 'easier fingering', 'check my timing']],

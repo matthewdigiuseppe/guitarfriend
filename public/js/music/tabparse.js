@@ -65,8 +65,12 @@ export function parseTab(text, { title = 'Imported tab', beats = 4, bpm = 80 } =
             const f = Number(two ? ch + row[c + 1] : ch);
             const before = row[c - 1];
             const tech = 'hp/\\'.includes(before ?? ' ') && before !== undefined ? before : null;
-            hits.push({ c, s: si + 1, f, tech });
+            const hit = { c, s: si + 1, f, tech };
+            hits.push(hit);
             if (two) c++;
+            // 7b9 is one note, bent from the seventh fret until it sounds like the ninth.
+            const bend = /^b(\d{1,2})?(?:r\d{0,2})?/.exec(row.slice(c + 1, to));
+            if (bend) { hit.tech = 'b'; hit.by = Math.min(3, Math.max(1, bend[1] ? Number(bend[1]) - f : 2)); c += bend[0].length; }
           } else if (/[xX]/.test(ch ?? '')) hits.push({ c, s: si + 1, f: 0, tech: 'x' });
         }
       });
@@ -117,7 +121,7 @@ function quantise(hits, from, to, beats) {
     const t = best.at.get(h.c);
     if (notes.some((n) => n.t === t && n.s === h.s)) continue;
     const next = times.find((x) => x > t) ?? beats;
-    notes.push({ t, d: Math.max(0.25, Math.min(2, next - t)), s: h.s, f: h.f, ...(h.tech ? { tech: h.tech } : {}) });
+    notes.push({ t, d: Math.max(0.25, Math.min(2, next - t)), s: h.s, f: h.f, ...(h.tech ? { tech: h.tech } : {}), ...(h.by ? { by: h.by } : {}) });
   }
   return notes;
 }

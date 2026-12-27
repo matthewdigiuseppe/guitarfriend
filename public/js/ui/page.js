@@ -1,11 +1,15 @@
 // The still view: every bar on the page at once, with a marker that moves instead of the music.
 import { h, s } from './dom.js';
+import { techWord, isStroke } from '../music/score.js';
+
+const arrow = (r, x, y, cls) => { const k = r === 'd' ? 1 : -1; return s('path', { d: `M${x} ${y - 7 * k}V${y + 7 * k}M${x - 4.5} ${y + 2.5 * k}L${x} ${y + 7 * k}L${x + 4.5} ${y + 2.5 * k}`, class: cls }); };
 
 export function drawPage(score, { hands = 'both', width = 900, onBar }) {
   const n = score.tuning.length; const gap = 21; const top = 40; const H = top + gap * (n - 1) + 48;
   const per = width >= 1000 ? 4 : width >= 640 ? 2 : 1;
   const W = width / per; const left = 20; const bw = (W - left - 6) / score.beats;
   const showR = hands === 'both' || hands === 'right'; const showL = hands === 'both' || hands === 'left';
+  const tight = bw < 90; // no room for whole words over eighth notes
   const root = h('div', { class: 'page', style: { '--per': per } });
   const cells = score.bars.map((bar, i) => {
     const svg = s('svg', { viewBox: `0 0 ${W} ${H}` });
@@ -17,15 +21,19 @@ export function drawPage(score, { hands = 'both', width = 900, onBar }) {
     svg.append(head);
     const marks = bar.notes.map((note) => {
       const x = left + note.t * bw; const y = top + (note.s - 1) * gap; const thumb = note.part === 'thumb';
-      const stack = bar.notes.filter((m) => m.t === note.t && m.s > note.s && m.r !== note.r).length;
+      const mates = bar.notes.filter((m) => m.t === note.t && m.s > note.s);
+      const stack = new Set(mates.filter((m) => m.r && m.r !== note.r).map((m) => m.r)).size;
+      const word = note.acc && !note.tech && bar.notes.some((m) => m.t === note.t && m.acc && m.s < note.s) ? null : tight && note.tech !== 'b' && 'hp/\\'.includes(note.tech ?? '?') ? note.tech : techWord(note);
       const g = s('g', { class: `mark mark-${thumb ? 'thumb' : 'finger'}` },
         thumb ? s('rect', { x: x - 9.5, y: y - 9.5, width: 19, height: 19, rx: 4 }) : s('circle', { cx: x, cy: y, r: 9.8 }),
-        s('text', { x, y: y + 4.6, 'text-anchor': 'middle', class: 'small' }, note.f),
-        showL && note.l && note.f > 0 && s('text', { x: x + 14, y: y - 4, 'text-anchor': 'middle', class: 'pfinger' }, note.l),
-        showR && note.r && s('text', { x, y: top + gap * (n - 1) + 27 + stack * 13, 'text-anchor': 'middle', class: `ppick ppick-${thumb ? 'thumb' : 'finger'}` }, note.r));
+        s('text', { x, y: y + 4.6, 'text-anchor': 'middle', class: 'small' }, note.tech === 'x' ? 'x' : note.f),
+        word && s('text', { x, y: y - 12, 'text-anchor': 'middle', class: 'ptech' }, word),
+        showL && note.l && note.f > 0 && s('text', { x: x + 14, y: word ? y + 11 : y - 4, 'text-anchor': 'middle', class: 'pfinger' }, note.l),
+        showR && note.r && !mates.some((m) => m.r === note.r) && (isStroke(note.r) ? arrow(note.r, x, top + gap * (n - 1) + 23, 'arrow') : s('text', { x, y: top + gap * (n - 1) + 28 + stack * 13, 'text-anchor': 'middle', class: `ppick ppick-${thumb ? 'thumb' : 'finger'}` }, note.r)));
       svg.append(g);
       return { note, g };
     });
+    if (showR) for (const m of bar.miss ?? []) svg.append(arrow(m.r, left + m.t * bw, top + gap * (n - 1) + 23, 'arrow pmiss'));
     const btn = h('button', { class: 'pbar', type: 'button', 'aria-label': `Bar ${i + 1}${bar.chord ? ', ' + bar.chord : ''}. Loop it.`, onclick: () => onBar(i) }, svg);
     root.append(btn);
     return { btn, head, marks };

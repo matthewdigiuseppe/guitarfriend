@@ -23,7 +23,15 @@ So the app borrows moving tab, real tunes and short sessions. It does not claim 
 
 ## Lesson order
 
-**Guitar** follows the usual Travis picking order: thumb alone, alternating thumb, pinches, notes between beats, full roll, chord changes, then melody. Sources: [Premier Guitar](https://www.premierguitar.com/articles/19838-twang-101-travis-picking-essentials), [GuitarLessons.com](https://guitarlessons.com/guitar-lessons/guitar-lessons-for-beginners/5-essential-steps-to-learn-travis-picking/), [Guitar World](https://www.guitarworld.com/lessons/how-fingerpick-merle-travis).
+**Fingerpicking** follows the usual Travis picking order: thumb alone, alternating thumb, pinches, notes between beats, full roll, chord changes, then melody. Sources: [Premier Guitar](https://www.premierguitar.com/articles/19838-twang-101-travis-picking-essentials), [GuitarLessons.com](https://guitarlessons.com/guitar-lessons/guitar-lessons-for-beginners/5-essential-steps-to-learn-travis-picking/), [Guitar World](https://www.guitarworld.com/lessons/how-fingerpick-merle-travis).
+
+**Strumming** goes from all down-strokes to down-up, then missed strokes with the hand still moving, then a muted backbeat. That is close to the order at [GuitarLessons.com](https://www.guitarlessons.com/guitar-lessons/guitar-lessons-for-beginners/5-essential-strumming-patterns), with missed strokes moved earlier. Down on the beat and up between beats is also [Premier Guitar's](https://www.premierguitar.com/lessons/acoustic-lessons/guitar-strumming-patterns) rule. Placing boom-chuck, bass runs, waltz, shuffle and the F barre after that is my own judgement.
+
+**Flatpicking** uses strict alternate picking, as in [Premier Guitar's bluegrass lesson](https://www.premierguitar.com/lessons/twang-101/bluegrass-electric-guitar). The notes of the G run come from [ArtistWorks](https://blog.artistworks.com/?p=4535). That page gives no rhythm, so the rhythm in the lesson is a common form that I put together. The lesson order is my own judgement.
+
+**Country lead** goes from scale to chord tones to short licks, then chicken picking, double stops and pedal-steel bends, which is roughly [Premier Guitar's](https://www.premierguitar.com/lessons/country/beginning-country-guitar) list. [Pickup Music](https://www.pickupmusic.com/blog/country-guitar-for-beginners) puts pentatonics and bends first and hybrid picking later, and so does this course. No source gave exact frets, so the phrases were written for the app.
+
+None of these sources tested one order against another. They are teachers' advice, not evidence.
 
 **Bass** order is my own judgement. I found advice on [starting age and short-scale instruments](https://www.schoolofrock.com/resources/bass-guitar/what-is-the-best-age-to-learn-bass-guitar) but no evidence for a particular sequence.
 
@@ -33,7 +41,7 @@ So the app borrows moving tab, real tunes and short sessions. It does not claim 
 
 Plain-text tab rarely carries rhythm. Imported timing is estimated from the spacing between numbers, so check it against a recording.
 
-The two tunes with melodies are out of copyright. Red River Valley was checked against the score on Wikipedia and Oh! Susanna against Wikibooks. The rest were written for the app.
+The five tunes with melodies are out of copyright. Red River Valley was checked against the score on Wikipedia and Oh! Susanna against Wikibooks. The fiddle tunes follow transcriptions on The Session, moved from A down to G: [Boil Them Cabbage Down](https://thesession.org/tunes/7398) (setting 4), [Old Joe Clark](https://thesession.org/tunes/14474) (melody from setting 1, chords mostly from setting 2) and the low half of [Cripple Creek](https://thesession.org/tunes/23886). In Old Joe Clark, the F chord in the second half of bars 7 and 15 is my choice. A test compares every note with those transcriptions. The rest were written for the app.
 
 ## Finger positions
 
