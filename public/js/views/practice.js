@@ -5,8 +5,9 @@ import { chordBox, drawNeck, describeShape } from '../ui/neck.js';
 import { knob, blade, toggle, choice } from '../ui/controls.js';
 import { chordShape } from '../music/shapes.js';
 import { annotate, refret, explain, fingerWord } from '../music/fingering.js';
-import { freshProgress, grade } from '../coach/plan.js';
+import { freshProgress, grade, isLearned } from '../coach/plan.js';
 import { scoreBeats } from '../music/score.js';
+import { MAX_BPM } from '../audio/engine.js';
 
 export function practiceView(app, item, block) {
   const { player, store, inst } = app; const { settings } = store.data;
@@ -35,7 +36,7 @@ export function practiceView(app, item, block) {
   // --- transport ---
   const playBtn = h('button', { class: 'play', type: 'button', id: 'play', onclick: () => player.toggle() }, 'Play');
   const bpmOut = h('output', { class: 'bpm', for: 'tempo' });
-  const tempoKnob = knob({ label: 'Tempo', min: 30, max: 200, value: player.bpm, oninput: (v) => player.setBpm(v), text: (v) => `${v} beats a minute` });
+  const tempoKnob = knob({ label: 'Tempo', min: 30, max: MAX_BPM, value: player.bpm, oninput: (v) => player.setBpm(v), text: (v) => `${v} beats a minute` });
   const speeds = [50, 75, 100].map((p) => h('button', { type: 'button', class: 'speed', 'aria-label': `${p} percent of full speed`, onclick: () => app.run({ type: 'speed', percent: p }) }, `${p}%`));
   const partsSwitch = solo
     ? blade({ label: 'Who plays', options: [['fingers', 'Me'], ['both', 'Both'], ['band', 'Band']], value: 'both', onchange: (v) => setParts(v) })
@@ -76,14 +77,22 @@ export function practiceView(app, item, block) {
   const hand = h('div', { class: 'hand' });
   function drawHand(bar) {
     shownBar = bar;
-    const b = score.bars[bar]; const name = b.chord?.split(' ')[0] ?? null;
-    const shape = inst === 'guitar' && name && !line ? b.shape ?? chordShape(name) : null;
+    const b = score.bars[bar]; const names = b.chord?.split(' ') ?? []; const span = score.beats / Math.max(1, names.length);
+    // A chord box is only worth drawing if it is the shape being played. Up the neck it often is not.
+    const held = (shape, notes) => {
+      if (!shape) return false;
+      const down = notes.filter((n) => n.f > 0);
+      if (!down.length) return notes.every((n) => shape.frets[n.s - 1] === 0);
+      return down.filter((n) => shape.frets[n.s - 1] === n.f).length >= down.length / 2;
+    };
+    const boxes = inst !== 'guitar' || line ? [] : names.map((name, i) => ({ name, shape: b.shapes?.[i] ?? (i ? null : b.shape) ?? chordShape(name), notes: b.notes.filter((n) => n.t >= i * span - 1e-6 && n.t < (i + 1) * span - 1e-6) })).filter((x) => held(x.shape, x.notes));
+    const shape = boxes.length === 1 && names.length === 1 ? boxes[0].shape : null;
     const seen = new Map();
     for (const n of b.notes) if (!seen.has(`${n.s}-${n.f}`)) seen.set(`${n.s}-${n.f}`, { s: n.s, f: n.f, label: n.f > 0 ? n.l ?? '' : '', kind: n.part === 'thumb' ? 'thumb' : 'finger' });
     const marks = [...seen.values()]; const hi = Math.max(5, ...marks.map((m) => m.f)); const lo = marks.some((m) => m.f === 0) || hi <= 5 ? 0 : Math.min(...marks.filter((m) => m.f).map((m) => m.f));
     fill(hand,
-      h('div', { class: 'hand-top' }, h('h2', {}, b.chord ? `Bar ${bar + 1}, ${b.chord}` : `Bar ${bar + 1}`), shape && h('button', { type: 'button', class: 'quiet', onclick: () => app.showChord(name) }, 'Other ways to hold it')),
-      h('div', { class: 'hand-body' }, shape && chordBox({ name, ...shape }), h('div', { class: 'hand-neck' }, drawNeck({ inst, from: lo, to: hi, marks, width: Math.max(300, Math.min(620, hand.clientWidth - (shape && innerWidth > 620 ? 170 : 0) || 560)), rowH: inst === 'bass' ? 40 : 32, label: `Where bar ${bar + 1} sits on the neck, with left-hand fingers` }))),
+      h('div', { class: 'hand-top' }, h('h2', {}, b.chord ? `Bar ${bar + 1}, ${b.chord}` : `Bar ${bar + 1}`), boxes.length > 0 && h('button', { type: 'button', class: 'quiet', onclick: () => app.showChord(boxes[0].name) }, 'Other ways to hold it')),
+      h('div', { class: 'hand-body' }, boxes.length > 0 && h('div', { class: 'boxes' }, boxes.map((x) => chordBox({ ...x.shape, name: x.name }))), h('div', { class: 'hand-neck' }, drawNeck({ inst, from: lo, to: hi, marks, width: Math.max(280, Math.min(620, hand.clientWidth - (innerWidth > 620 ? 170 * boxes.length : 0) || 560)), rowH: inst === 'bass' ? 40 : 32, label: `Where bar ${bar + 1} sits on the neck, with left-hand fingers` }))),
       h('p', { class: 'say' }, shape ? describeShape(b.chord, shape.frets, shape.fingers) : handWords(b)));
   }
   function handWords(b) {
@@ -95,15 +104,17 @@ export function practiceView(app, item, block) {
   const verdict = h('p', { class: 'verdict', role: 'status' });
   const pips = h('span', { class: 'pips', role: 'img' });
   function rate(mark) {
-    const { progress: p, message } = grade(progress(), item, mark, Date.now());
+    const { progress: p, message } = grade(progress(), item, mark, Date.now(), player.looped ? null : ranAt); // one bar played fast says nothing about the whole piece
     store.setProgress(inst, item.id, p);
     if (player.playing) player.stop();
     player.setBpm(p.bpm); verdict.textContent = message; app.speak(message); drawPips(); rating.classList.remove('ask');
   }
-  function drawPips() { const p = progress(); fill(pips, [0, 1, 2].map((i) => h('i', { class: i < p.streak ? 'on' : '' }))); pips.setAttribute('aria-label', `${p.streak} of 3 clean runs in a row`); goal.textContent = p.bpm >= item.goal ? `Full speed is ${item.goal}, and you are there` : `Working speed ${p.bpm}, full speed ${item.goal}`; }
+  // The tempo of the last run, which is not always the working speed.
+  let ranAt = null;
+  function drawPips() { const p = progress(); fill(pips, [0, 1, 2].map((i) => h('i', { class: i < p.streak ? 'on' : '' }))); pips.setAttribute('aria-label', `${p.streak} of 3 clean runs in a row`); goal.textContent = isLearned(p, item) ? `Full speed is ${item.goal}, and you are there` : `Working speed ${p.bpm}, full speed ${item.goal}`; }
   const goal = h('span', { class: 'goal' });
   const rating = h('div', { class: 'rating' }, h('div', { class: 'rate-q' }, h('strong', {}, 'How was that run?'), h('span', { class: 'streak' }, pips, goal)),
-    h('div', { class: 'rate-b' }, [['clean', 'Clean'], ['shaky', 'Shaky'], ['lost', 'Lost it']].map(([m, t]) => h('button', { type: 'button', id: `rate-${m}`, onclick: () => rate(m) }, t))), verdict);
+    h('div', { class: 'rate-b' }, [['easy', 'Too easy'], ['clean', 'Clean'], ['shaky', 'Shaky'], ['lost', 'Lost it']].map(([m, t]) => h('button', { type: 'button', id: `rate-${m}`, onclick: () => rate(m) }, t))), item.course && inst === 'guitar' && h('button', { type: 'button', class: 'quiet', id: 'known', onclick: () => app.known() }, 'I know this one'), verdict);
 
   // --- coach words ---
   const tip = explain(score);
@@ -112,14 +123,16 @@ export function practiceView(app, item, block) {
     pick: 'An arrow down is a pick stroke toward the floor, an arrow up comes back. No arrow means the left hand makes the note.',
     hybrid: 'Arrows are the pick. m is your middle finger and a is your ring finger. No sign means the left hand makes the note.',
   })[score.hand];
+  const every = score.bars.flatMap((b) => b.notes);
+  const signs = [reading, every.some((n) => n.tech === 'o') && '“harm” is a harmonic: touch the string twelve frets above the one you are holding.', every.some((n) => n.tech === 'r') && '“release” lets the bend back down without picking again.', every.some((n) => n.l === 'T') && 'T is your left thumb, hooked over the top of the neck.'].filter(Boolean).join(' ');
   const words = h('div', { class: 'words' },
     item.why && h('p', { class: 'lead' }, item.why), item.note && h('p', { class: 'lead' }, item.note),
     item.warn && h('p', { class: 'warn' }, item.warn),
-    h('dl', {}, item.listen && [h('dt', {}, 'Listen for'), h('dd', {}, item.listen)], item.slip && [h('dt', {}, 'Common slip'), h('dd', {}, item.slip)], reading && [h('dt', {}, 'Under the tab'), h('dd', {}, reading)], [h('dt', {}, 'Left hand'), h('dd', {}, tip)]),
+    h('dl', {}, item.listen && [h('dt', {}, 'Listen for'), h('dd', {}, item.listen)], item.slip && [h('dt', {}, 'Common slip'), h('dd', {}, item.slip)], signs && [h('dt', {}, 'Signs on the tab'), h('dd', {}, signs)], [h('dt', {}, 'Left hand'), h('dd', {}, tip)]),
     h('div', { class: 'row' },
       item.key && h('button', { type: 'button', class: 'quiet', id: 'see-scale', onclick: () => app.go('neck', { root: item.key[0], scale: item.key[1] }) }, `See ${item.key[0]} ${item.key[1]} on the neck`),
       h('button', { type: 'button', class: 'quiet', id: 'loop-hard', onclick: () => app.run({ type: 'loopHard' }) }, 'Loop the hard part'),
-      h('button', { type: 'button', class: 'quiet', id: 'easier', onclick: () => app.run({ type: 'easier' }) }, 'Find easier positions'),
+      !(item.built && inst === 'guitar') && h('button', { type: 'button', class: 'quiet', id: 'easier', onclick: () => app.run({ type: 'easier' }) }, 'Find easier positions'),
       app.coach.provider && h('button', { type: 'button', class: 'quiet', id: 'ask-coach', onclick: () => app.openCoach() }, 'Ask the coach')));
 
   // --- view options ---
@@ -157,8 +170,8 @@ export function practiceView(app, item, block) {
     h('div', { class: 'guard desk' }, rating, hand, words));
 
   const ui = {
-    tempo() { bpmOut.textContent = player.bpm; tempoKnob.set(player.bpm); speeds.forEach((b, i) => b.setAttribute('aria-pressed', String(Math.round((item.goal * [50, 75, 100][i]) / 100) === player.bpm))); },
-    play() { playBtn.textContent = 'Stop'; playBtn.classList.add('on'); stage.last = null; verdict.textContent = ''; rating.classList.remove('ask'); },
+    tempo() { if (player.playing) ranAt = player.bpm; bpmOut.textContent = player.bpm; tempoKnob.set(player.bpm); speeds.forEach((b, i) => b.setAttribute('aria-pressed', String(Math.round((item.goal * [50, 75, 100][i]) / 100) === player.bpm))); },
+    play() { ranAt = player.bpm; playBtn.textContent = 'Stop'; playBtn.classList.add('on'); stage.last = null; verdict.textContent = ''; rating.classList.remove('ask'); },
     stop(e) { playBtn.textContent = 'Play'; playBtn.classList.remove('on'); if (e.laps > 0) rating.classList.add('ask'); },
     loop() { const [a, b] = player.loop.map((x) => x / score.beats); [...strip.children].forEach((c, i) => c.classList.toggle('in', player.looped && i >= a && i < b)); whole.disabled = !player.looped; },
     blocked() { app.toast('The browser is holding back sound. Tap Play once and it will start.'); playBtn.textContent = 'Play'; },
@@ -180,7 +193,7 @@ export function practiceView(app, item, block) {
   };
 
   return {
-    el, hints: ['play', 'slower', 'half speed', score.bars.length > 1 ? 'loop bar 2' : 'loop off', solo ? 'band off' : score.hand === 'strum' ? 'just the bass' : 'just the thumb', ...(item.ways ?? []).filter((w) => w.way !== item.way).map((w) => ({ fingers: 'fingerpick it', strum: 'strum it', pick: 'pick the melody' })[w.way]), 'clean', 'the hard part'],
+    el, hints: ['play', 'slower', 'half speed', score.bars.length > 1 ? 'loop bar 2' : 'loop off', solo ? 'band off' : score.hand === 'strum' ? 'just the bass' : 'just the thumb', ...(item.ways ?? []).filter((w) => w.way !== item.way).map((w) => ({ fingers: 'fingerpick it', strum: 'strum it', pick: 'pick the melody' })[w.way]), 'clean', 'too easy', 'the hard part'],
     context: () => ({ piece: item.title, instrument: inst, technique: { strum: 'strumming with a pick', pick: 'single notes with a pick', hybrid: 'pick and fingers together' }[score.hand] ?? 'fingers', chords: score.bars.map((b) => b.chord), bars: score.bars.length, tempo_now: player.bpm, full_speed: item.goal, clean_runs_in_a_row: progress().streak, runs: progress().runs, bar_now: shownBar + 1, loop: player.looped ? player.loop.map((x) => x / score.beats) : null, why: item.why ?? item.note, fingering_note: tip }),
     enter() { drawStrip(); setLayout(layout); ui.tempo(); ui.loop(); drawPips(); drawHand(0); stage.start(); tick(); ro.observe(pageBox); },
     leave() { player.stop(); off(); cancelAnimationFrame(raf); stage.destroy(); ro.disconnect(); },
@@ -209,7 +222,7 @@ export function practiceView(app, item, block) {
         case 'tip': return [item.why ?? item.note, item.listen && `Listen for this: ${item.listen}`].filter(Boolean).join(' ') || tip;
         case 'easier': {
           const r = item.built && inst === 'guitar' ? null : refret(score);
-          if (!r) return 'These positions are already the easiest I can find.';
+          if (!r) return item.built ? 'The positions here are part of the piece. This works on tabs you bring in.' : 'These positions are already the easiest I can find.';
           const looped = player.looped ? player.loop.map((x) => x / score.beats) : null; const bpm = player.bpm;
           score = annotate(r.score); player.load(score, band); player.setBpm(bpm); if (looped) player.setLoop(looped[0], looped[1] - 1);
           stage.setScore(score); drawStrip(); drawHand(0); ui.loop(); if (layout === 'page') drawPageBox();

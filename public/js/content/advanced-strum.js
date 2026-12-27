@@ -29,7 +29,7 @@ const swingBar = (names, push = null) => {
   return { chord: names.join(' '), shape: at(0), ...(names.length > 1 ? { shapes: names.map((n) => W[n]) } : {}), notes: [...[0, 1, 2, 3].flatMap((t) => strum(t, at(t), 'd', { d: 0.55, acc: t % 2 === 1 }).map((n) => ({ ...n, cut: true }))), ...strum(1.5, at(1.5), 'u', { from: 4 }), ...up] };
 };
 
-const low = (text) => line(text, { r: 'd', part: 'thumb' });
+const low = (text) => line(text, { part: 'thumb' });
 /** First half of a boom-chucka bar, then whatever the bass wants to do. */
 const lead = (chord, text) => { const b = strumBar(chord, 'boomer'); return { ...b, miss: b.miss.slice(0, 1), notes: [...b.notes.filter((n) => n.t < 2), ...low(text)] }; };
 const eighths = (chord, text) => ({ chord, notes: line(text) });
@@ -68,7 +68,7 @@ export const ADV_STRUM = [
     score: swung(r([swingBar(['A13'], 'D9'), swingBar(['D9'], 'A13'), swingBar(['A13']), swingBar(['A13'], 'D9'), swingBar(['D9'], 'D#dim7'), swingBar(['D#dim7'], 'A13'), swingBar(['A13'], 'F#9'), swingBar(['F#9'], 'B13'), swingBar(['B13'], 'E9'), swingBar(['E9'], 'A13'), swingBar(['A13', 'F#9'], 'B13'), swingBar(['B13', 'E9'], 'A13')])),
     why: 'A twelve-bar swing blues in A with real chords. The last up-stroke in most bars already belongs to the next chord, so your hand moves before the bar line does.',
     listen: 'The push is the loudest thing in the bar and the beat after it is still there.', slip: 'Reading each grip as new. A13 to D9 stays inside the same four frets.' },
-  { id: 'ar3', title: 'Run into every change', bpm: 168, goal: 244,
+  { id: 'ar3', title: 'Run into every change', bpm: 168, goal: 244, key: ['G', 'major'],
     score: r([
       strumBar('G', 'boomer'), lead('G', '@2 5:0~1 5:2=1~1'), strumBar('C', 'boomer'), lead('C', '@2 5:2=1~1 5:0~1'),
       lead('G', '@2 5:2=1~1 5:3=2~1'), lead('D', '@2 4:0~1 4:2=1~1'), lead('D', '@2 5:0~.5 5:2=1~.5 4:0~.5 4:4=3~.5'), eighths('G', '6:3=3d 5:0u 5:1=1d* 5:2=2H 4:0d 4:2=2H 3:0~1d'),

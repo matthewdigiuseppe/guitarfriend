@@ -111,7 +111,7 @@ test('refret finds an easier home for an awkward line and keeps every pitch', ()
 });
 
 const everything = [
-  ...COURSES.flatMap((c) => c.lessons.map((l) => [l.id, l.score, c.id === 'lead' ? 10 : 7])),
+  ...COURSES.flatMap((c) => c.lessons.map((l) => [l.id, l.score, l.adv ? 15 : c.id === 'lead' ? 10 : 7])),
   ...SONGS.flatMap((s) => ['guitar', 'strum', 'pick', 'bass'].filter((k) => s[k]).map((k) => [`${s.id} ${k}`, s[k], 7])),
 ];
 
@@ -127,7 +127,7 @@ test('all built-in material is playable, in time and within the neck', () => {
         assert.ok(n.s >= 1 && n.s <= score.tuning.length && n.f >= 0 && n.f <= top, `${id}: ${n.s}/${n.f}`);
         assert.ok(!seen.has(n.t + ':' + n.s), `${id}: two notes on string ${n.s} at beat ${n.t}`);
         seen.add(n.t + ':' + n.s);
-        if (n.f > 0) assert.ok(n.l >= 1 && n.l <= 4, `${id}: fretted note without a finger`);
+        if (n.f > 0) assert.ok((n.l >= 1 && n.l <= 4) || n.l === 'T', `${id}: fretted note without a finger`);
         else assert.equal(n.l, null);
       }
     }

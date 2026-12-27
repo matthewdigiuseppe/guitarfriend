@@ -1,7 +1,7 @@
 // Saved state. Local first, so the app opens instantly and works offline. Where the page is hosted with a
 // private per-person database, every item is also mirrored there so progress follows you between devices.
 const KEY = 'guitarfriend.v1';
-const empty = () => ({ settings: { inst: 'guitar', course: 'fingers', layout: 'moving', zoom: 0, hands: 'both', volume: 0.8, say: true, updatedAt: 0 }, progress: { guitar: {}, bass: {} }, songs: {}, timing: {}, session: { guitar: null, bass: null } });
+const empty = () => ({ settings: { inst: 'guitar', course: 'fingers', level: 'advanced', layout: 'moving', zoom: 0, hands: 'both', volume: 0.8, say: true, updatedAt: 0 }, progress: { guitar: {}, bass: {} }, songs: {}, timing: {}, session: { guitar: null, bass: null } });
 
 export class Store {
   constructor(storage = safeStorage()) {

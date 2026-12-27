@@ -7,10 +7,10 @@ Read this as a list of bets with their evidence attached. The research on music 
 | Finding | Evidence | What the app does |
 |---|---|---|
 | How you practise predicted the result, and how long did not. The best pianists found the exact bar that broke and repeated it until it was right. | Duke, Simmons and Cash 2009, 17 pianists, next-day retention, correlational. Read through a [secondary summary](https://www.structural-learning.com/research-briefings/practise-the-hard-bit), not the original (doi 10.1177/0022429408328851). | "The hard part" loops the hardest bar. You grade each run as clean, shaky or lost. |
-| Clean attempts matter more than attempts. | Same study: ranking correlated about -.51 with share of correct attempts and .48 with number of mistakes. | Tempo rises only after three clean runs in a row. Losing it lowers the tempo. |
+| Clean attempts matter more than attempts. | Same study: ranking correlated about -.51 with share of correct attempts and .48 with number of mistakes. | Tempo rises after three clean runs in a row. Losing it lowers the tempo. A clean run at a higher speed, or "too easy", raises it sooner. |
 | Switching between pieces can beat one long block. | [Carter and Grahn 2016](https://pmc.ncbi.nlm.nih.gov/articles/PMC4989027), 10 clarinettists; raters preferred the interleaved pieces where they differed, but not uniformly. Known from abstracts and summaries, since the full text was not reachable. Other studies are mixed. | Short blocks, with the current lesson coming back after something else. |
 
-These numbers are my own choices, not findings: three clean runs, the 6% step up, the 12% step down, the review gaps of 1 to 32 days, and the two- and three-minute blocks.
+These numbers are my own choices, not findings: three clean runs, the 6% step up, the 12% step down, how far "too easy" jumps, the review gaps of 1 to 32 days, and the two-, three- and five-minute blocks.
 
 ## What the popular apps get right and wrong
 
@@ -35,13 +35,34 @@ None of these sources tested one order against another. They are teachers' advic
 
 **Bass** order is my own judgement. I found advice on [starting age and short-scale instruments](https://www.schoolofrock.com/resources/bass-guitar/what-is-the-best-age-to-learn-bass-guitar) but no evidence for a particular sequence.
 
+## Advanced lessons
+
+The topics come from working players' columns. The notes were written for this app, apart from the named tunes. None of the sources gives a tempo, so every advanced tempo is my own judgement, as is the lesson order.
+
+| Lessons | Source |
+|---|---|
+| Swing comping, enclosures, chord-tone outlines | [Premier Guitar, Western swing primer](https://www.premierguitar.com/articles/27870-journey-out-west-a-western-swing-primer); on Eldon Shamblin, [Wikipedia](https://en.wikipedia.org/wiki/Eldon_Shamblin) |
+| Thumb and finger independence, moving shapes against open strings | [Premier Guitar, Chet Atkins](https://www.premierguitar.com/lessons/country/chet-atkins-guitar-lesson) |
+| Muted bass | [Guitar World, Merle Travis](https://www.guitarworld.com/lessons/how-fingerpick-merle-travis) |
+| Banjo rolls, cascades, sixths, pedal-steel bends | [Guitar Player, Hot Country 101](https://www.guitarplayer.com/lessons/hot-country-101-learn-the-nuts-and-bolts-of-high-tech-country-lead-guitar) |
+| Double-stops, cascades | [Guitar Player, 18 country licks](https://www.guitarplayer.com/technique/learn-18-country-shred-licks-with-double-stops-pedal-steel-bends-and-other-tricks-of-the-trade) |
+| Chord tones, chicken picking, exact bends | [Premier Guitar, country scales](https://www.premierguitar.com/lessons/country/country-guitar-scales) |
+
+Tests check what software can check: that one left hand can hold every note, that notes fit the key or chord unless marked as passing, that chord diagrams match their names, and that each lesson contains the thing it is about. Nobody has played these arrangements on a real guitar as part of building the app.
+
 ## Tabs
 
 [Songsterr](https://www.songsterr.com/a/wa/terms) and [Ultimate Guitar](https://www.ultimate-guitar.com/about/tos.htm) allow personal use, ban automated access and redistribution, and offer no public API. The app therefore opens a search on those sites and reads what you paste. It does not fetch from them.
 
 Plain-text tab rarely carries rhythm. Imported timing is estimated from the spacing between numbers, so check it against a recording.
 
-The five tunes with melodies are out of copyright. Red River Valley was checked against the score on Wikipedia and Oh! Susanna against Wikibooks. The fiddle tunes follow transcriptions on The Session, moved from A down to G: [Boil Them Cabbage Down](https://thesession.org/tunes/7398) (setting 4), [Old Joe Clark](https://thesession.org/tunes/14474) (melody from setting 1, chords mostly from setting 2) and the low half of [Cripple Creek](https://thesession.org/tunes/23886). In Old Joe Clark, the F chord in the second half of bars 7 and 15 is my choice. A test compares every note with those transcriptions. The rest were written for the app.
+The tunes with melodies are out of copyright. Red River Valley was checked against the score on Wikipedia and Oh! Susanna against Wikibooks. The fiddle tunes follow transcriptions on The Session, moved from A down to G: [Boil Them Cabbage Down](https://thesession.org/tunes/7398) (setting 4), [Old Joe Clark](https://thesession.org/tunes/14474) (melody from setting 1, chords mostly from setting 2) and the low half of [Cripple Creek](https://thesession.org/tunes/23886). In Old Joe Clark, the F chord in the second half of bars 7 and 15 is my choice.
+
+The faster fiddle tunes also follow The Session: [Soldier's Joy](https://thesession.org/tunes/1356) (setting 13), [Red Haired Boy](https://thesession.org/tunes/566) (setting 1), [Arkansas Traveler](https://thesession.org/tunes/5583) (setting 5), [Devil's Dream](https://thesession.org/tunes/259) (setting 1), [Fisher's Hornpipe](https://thesession.org/tunes/872) (setting 9) and [Billy in the Lowground](https://thesession.org/tunes/5135) (setting 1). All are an octave lower than a fiddle, and Devil's Dream moves from A to G as well. Pickup notes are folded into the last bar so the tunes loop. The chords under them are my own choice, so check them against the version your friends play.
+
+The Entertainer is the first strain of Scott Joplin's 1902 rag, from the public-domain engraving at [Mutopia](https://www.mutopiaproject.org/ftp/JoplinS/entertainer/). The melody is Joplin's, an octave lower. The left hand is thinned to one thumb note a beat, and that arrangement is mine.
+
+A test compares every note with those transcriptions. The rest were written for the app.
 
 ## Finger positions
 

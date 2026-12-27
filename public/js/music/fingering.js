@@ -259,6 +259,15 @@ export function pickingHand(score, { fingers = 3 } = {}) {
         out.set(n, g ?? 'a');
       }
     }
+    // In running eighths no finger plays twice in a row, if the strings leave it a choice.
+    const run = treble.filter((n) => out.has(n)); const order = ['i', 'm', 'a'];
+    run.forEach((n, i) => {
+      const p = run[i - 1]; const next = run[i + 1];
+      if (!p || n.r || p.t === n.t || next?.t === n.t || n.t - p.t > 0.5 + 1e-6 || out.get(n) !== out.get(p)) return;
+      const k = order.indexOf(out.get(n));
+      const to = n.s < p.s ? k + 1 : n.s > p.s ? k - 1 : k !== 1 ? 1 : next && next.s > n.s ? 2 : 0;
+      if (order[to] && !(fingers === 2 && to === 2)) out.set(n, order[to]);
+    });
   }
   return out;
 }
@@ -345,7 +354,7 @@ export function refret(score, { maxFret = 12 } = {}) {
   return after < before - 0.05 ? { score: next, before, after, moved } : null;
 }
 
-const FINGER_WORD = { T: 'thumb', 1: 'index', 2: 'middle', 3: 'ring', 4: 'little' };
+const FINGER_WORD = { T: 'thumb, over the top,', 1: 'index', 2: 'middle', 3: 'ring', 4: 'little' };
 /** Plain-language summary of what the engine found, for the coach line and for speech. */
 export function explain(annotated) {
   const { hardest, impossible, stretch } = annotated.report;

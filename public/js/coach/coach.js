@@ -61,7 +61,7 @@ export function checkPiece(raw, inst, style = 'fingers') {
     return { chord: parseChord(b?.chord)?.name ?? null, notes };
   });
   const score = annotate(makeScore({
-    inst, bars, ...(inst === 'guitar' && HANDS[style] ? { hand: HANDS[style] } : {}), title: String(raw.title ?? 'New piece').slice(0, 60), bpm: Math.min(180, Math.max(40, Math.round(Number(raw.bpm)) || 72)), source: 'coach',
+    inst, bars, ...(inst === 'guitar' && HANDS[style] ? { hand: HANDS[style] } : {}), title: String(raw.title ?? 'New piece').slice(0, 60), bpm: Math.min(240, Math.max(40, Math.round(Number(raw.bpm)) || 72)), source: 'coach',
   }));
   const total = bars.reduce((s, b) => s + b.notes.length, 0);
   if (total < 4) throw { code: 'invalid_json' };

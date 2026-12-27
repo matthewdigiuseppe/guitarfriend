@@ -3,28 +3,49 @@ const DAY = 86400000;
 const INTERVALS = [1, 2, 4, 8, 16, 32];
 
 export const freshProgress = (lesson) => ({ bpm: lesson.bpm, streak: 0, box: 0, runs: 0, dueAt: 0, lastAt: 0, updatedAt: 0 });
-export const isLearned = (p, lesson) => Boolean(p) && p.bpm >= lesson.goal;
+/** Learned means played at full speed, not only cleared for it. Saves from before that was recorded have no `proven` and keep their credit. */
+export const isLearned = (p, lesson) => Boolean(p) && p.bpm >= lesson.goal && p.proven !== false;
 
-/** Grade one run-through. Speed is only ever earned: three clean runs in a row, then six percent. */
-export function grade(progress, lesson, mark, now) {
-  const p = { ...(progress ?? freshProgress(lesson)), runs: (progress?.runs ?? 0) + 1, lastAt: now, updatedAt: now };
+/**
+ * Grade one run-through, played at the tempo `at`. Three clean runs in a row earn six percent. A clean run at a higher
+ * tempo is taken at its word, "easy" goes halfway to full speed or a fifth faster, and "known" skips the lesson.
+ */
+export function grade(progress, lesson, mark, now, at = null) {
+  const old = progress ?? freshProgress(lesson);
+  if (mark === 'known') return { progress: { ...old, bpm: Math.max(old.bpm, lesson.goal), streak: 0, box: INTERVALS.length - 1, proven: true, dueAt: now + INTERVALS.at(-1) * DAY, lastAt: now, updatedAt: now }, message: 'Marked as known.' };
+  const p = { ...old, runs: old.runs + 1, lastAt: now, updatedAt: now };
+  const ran = at ?? p.bpm; const under = ran < p.bpm * 0.95; const over = ran > p.bpm;
+  const raise = (to) => { const was = p.bpm; p.bpm = Math.max(was, Math.min(lesson.goal, to)); if (p.bpm > was && p.bpm >= lesson.goal) p.proven = false; };
+  const longer = () => { p.box = Math.min(INTERVALS.length - 1, p.box + 1); };
   let message;
-  if (mark === 'clean') {
+  if (mark === 'easy') {
+    raise(ran); p.streak = 0; longer();
+    if (Math.min(ran, p.bpm) >= lesson.goal) { p.proven = true; message = 'Easy at full speed. This one is yours.'; } else {
+      raise(Math.round(Math.max(p.bpm * 1.2, p.bpm + (lesson.goal - p.bpm) / 2)));
+      message = p.bpm >= lesson.goal ? `Straight to full speed, ${p.bpm}.` : `Up to ${p.bpm}.`;
+    }
+  } else if (mark === 'clean' && under) message = `Clean, but that was ${ran}. Your working speed is ${p.bpm}, so try it there.`;
+  else if (mark === 'clean') {
+    if (over && ran > lesson.goal && p.bpm >= lesson.goal) message = null; // already at full speed and beyond: count it like any other
+    else if (over) { raise(ran); p.streak = 0; message = `Clean at ${ran}, so ${p.bpm} is the new working speed. Twice more.`; }
     p.streak += 1;
     if (p.streak >= 3) {
-      const up = Math.min(lesson.goal, Math.max(p.bpm + 2, Math.round(p.bpm * 1.06)));
-      p.streak = 0;
-      p.box = Math.min(INTERVALS.length - 1, p.box + 1);
-      message = up > p.bpm ? `Three clean in a row. Up to ${up}.` : 'Three clean at full speed. This one is yours.';
-      p.bpm = up;
-    } else message = p.streak === 2 ? 'Clean. One more and the tempo goes up.' : 'Clean. Do that twice more.';
+      const was = p.bpm;
+      p.streak = 0; longer();
+      raise(Math.max(p.bpm + 2, Math.round(p.bpm * 1.06)));
+      if (p.bpm === was) p.proven = true;
+      message = p.bpm > was ? `Three clean in a row. Up to ${p.bpm}.` : 'Three clean at full speed. This one is yours.';
+    } else message ??= p.streak === 2 ? 'Clean. One more and the tempo goes up.' : 'Clean. Do that twice more.';
   } else if (mark === 'shaky') {
     p.streak = 0;
-    message = 'Stay at this speed and get it level.';
+    message = over ? `That was ${ran}. Back to ${p.bpm}, and get it level there.` : 'Stay at this speed and get it level.';
+  } else if (over) {
+    p.streak = 0;
+    message = `That was ${ran}, faster than you have earned yet. Back to ${p.bpm}.`;
   } else {
     p.streak = 0;
     p.box = 0;
-    p.bpm = Math.max(40, Math.round(p.bpm * 0.88));
+    p.bpm = Math.max(40, Math.round(ran * 0.88));
     message = `Down to ${p.bpm}. Fix the spot that broke, then run it.`;
   }
   p.dueAt = now + INTERVALS[p.box] * DAY;
@@ -41,7 +62,7 @@ export function planSession({ course, others = [], progress, songs, now, minutes
   const known = course.filter((l) => l !== current && progress[l.id]?.runs);
   const due = known.filter((l) => progress[l.id].dueAt <= now).sort((a, b) => progress[a.id].dueAt - progress[b.id].dueAt);
   const oldest = [...known].sort((a, b) => progress[a.id].lastAt - progress[b.id].lastAt);
-  const warm = due[0] ?? oldest[0] ?? course[0];
+  const warm = due[0] ?? oldest[0] ?? current;
   const away = others.filter((l) => progress[l.id]?.runs && progress[l.id].dueAt <= now).sort((a, b) => progress[a.id].dueAt - progress[b.id].dueAt)[0];
   const review = due.find((l) => l !== warm) ?? away ?? oldest.find((l) => l !== warm) ?? null;
   const reach = songs.filter((s) => s.level <= 1 + Math.floor(Math.max(0, at === -1 ? course.length : at) / 4));

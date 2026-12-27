@@ -31,7 +31,7 @@ test('every lesson is complete, has its own id and starts slower than it ends', 
 
 test('strummed chords contain only chord notes, bass runs excepted', () => {
   for (const l of courseFor('guitar', 'strum').lessons) for (const [i, bar] of l.score.bars.entries()) for (const n of bar.notes) {
-    if (l.id === 'r8' && n.part === 'thumb') continue;
+    if (n.pass || (['r8', 'ar3'].includes(l.id) && (n.part === 'thumb' || n.part === undefined))) continue; // a run, or an up-stroke that belongs to the next chord
     assert.ok(tones(bar.chord).includes(pc(l.score, n)), `${l.id} bar ${i + 1}: string ${n.s} fret ${n.f}`);
   }
 });
@@ -53,6 +53,13 @@ test('the solo and the chord-tone lesson start every bar on a note of the chord'
   }
 });
 
+// Lessons whose whole point is another pattern: the pick falls through two strings at a time, or shares the work with the fingers.
+const written = (l, bar) => ['l10', 'af3'].includes(l.id) || (l.adv && l.score.hand === 'hybrid' && bar.notes.some((n) => n.r === 'm' || n.r === 'a'));
+const falls = (t, bar) => {
+  const beat = Math.floor(t + 1e-6); const on = [...new Set(bar.notes.map((n) => n.t))].filter((x) => Math.floor(x + 1e-6) === beat).map((x) => x - beat); const at = t - beat;
+  if (on.some((x) => x === 0.25 || x === 0.75)) return at === 0 || at === 0.5;
+  return on.length === 3 ? Math.abs(at - 1 / 3) > 0.01 : at < 0.01;
+};
 test('hands go down on the beat and up between beats', () => {
   for (const pattern of Object.keys(STRUMS)) {
     const s = annotate(strumProgression(['G', 'C', 'D', 'Em'], { pattern }));
@@ -64,14 +71,14 @@ test('hands go down on the beat and up between beats', () => {
   }
   for (const c of guitar.filter((x) => x.way !== 'fingers')) for (const l of c.lessons) for (const bar of annotate(l.score).bars) for (const n of bar.notes) {
     if (isSlur(n)) assert.equal(n.r, null, `${l.id}: a slur is not a stroke`);
-    else if (n.r === 'd' || n.r === 'u') { if (l.id !== 'l10') assert.equal(n.r, Number.isInteger(n.t) ? 'd' : 'u', `${l.id} beat ${n.t}`); } else assert.match(n.r, /^[ma]$/);
+    else if (n.r === 'd' || n.r === 'u') { if (!written(l, bar)) assert.equal(n.r, falls(n.t, bar) ? 'd' : 'u', `${l.id} beat ${n.t}`); } else assert.match(n.r, /^[ma]$/);
   }
 });
 
 test('hammers, pulls and slides carry on from the note before, on the same string, the right way', () => {
-  const way = { h: 1, '/': 1, p: -1, '\\': -1 };
+  const way = { h: 1, '/': 1, p: -1, '\\': -1, r: 0 };
   for (const c of guitar) for (const l of c.lessons) {
-    if (c.id === 'fingers') continue;
+    if (c.id === 'fingers' && !l.adv) continue;
     const last = new Map();
     for (const n of flatNotes(l.score)) {
       if (isSlur(n)) { const p = last.get(n.s); assert.ok(p, l.id); assert.equal(p.at + p.d, n.at, `${l.id} at ${n.at}`); assert.equal(Math.sign(n.f - p.f), way[n.tech], `${l.id} at ${n.at}`); }

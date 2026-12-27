@@ -5,6 +5,10 @@ import { SONGS } from './songs.js';
 import { STRUM_COURSE } from './strumming.js';
 import { FLAT_COURSE } from './flatpicking.js';
 import { LEAD_COURSE } from './lead.js';
+import { ADV_FINGERS } from './advanced-fingers.js';
+import { ADV_STRUM } from './advanced-strum.js';
+import { ADV_FLAT } from './advanced-flat.js';
+import { ADV_LEAD } from './advanced-lead.js';
 
 const g = (bars, rest) => makeScore({ inst: 'guitar', bars, ...rest });
 const b = (bars, rest) => makeScore({ inst: 'bass', bars, ...rest });
@@ -103,19 +107,30 @@ export const BASS_COURSE = [
     listen: 'The quiet parts are really quiet.', slip: 'Letting the open string ring through the rest.' },
 ];
 
-/** way: how songs are played when this course is the one in hand. say: the words that open it. */
+const plus = (basics, hard) => [...basics, ...hard.map((l) => ({ ...l, adv: true }))];
+/** way: how songs are played when this course is the one in hand. say: the words that open it. A course holds both levels; courseAt picks one. */
 export const COURSES = [
-  { id: 'fingers', inst: 'guitar', short: 'Fingers', name: 'Fingerpicking', act: 'picking', way: 'fingers', say: 'fingerpicking', lessons: GUITAR_COURSE,
-    about: 'Travis picking: a steady thumb with a tune on top. No pick needed.' },
-  { id: 'strum', inst: 'guitar', short: 'Strum', name: 'Strumming', act: 'strumming', way: 'strum', say: 'strumming', lessons: STRUM_COURSE,
-    about: 'Rhythm guitar, from four plain strokes to boom-chuck, bass runs, waltz and shuffle. If you are new to a pick, start here.' },
-  { id: 'flat', inst: 'guitar', short: 'Flatpick', name: 'Flatpicking', act: 'flatpicking', way: 'pick', say: 'flatpicking', lessons: FLAT_COURSE,
-    about: 'Single notes with a pick, bluegrass style: scales, the G run and three fiddle tunes. It helps to have boom-chuck in your hands first.' },
-  { id: 'lead', inst: 'guitar', short: 'Lead', name: 'Country lead', act: 'lead guitar', way: 'pick', say: 'lead guitar', lessons: LEAD_COURSE,
-    about: 'The Telecaster course: the country scale, slides, bends, sixths and chicken picking, ending in an eight-bar solo. Light strings help with the bends.' },
+  { id: 'fingers', inst: 'guitar', short: 'Fingers', name: 'Fingerpicking', act: 'picking', way: 'fingers', say: 'fingerpicking', lessons: plus(GUITAR_COURSE, ADV_FINGERS),
+    about: 'Travis picking: a steady thumb with a tune on top. No pick needed.',
+    hard: 'For a thumb that already runs by itself. Anticipated melodies, closed chords with the left thumb, contrary motion, a walking bass, harp harmonics, and a full strain of The Entertainer.' },
+  { id: 'strum', inst: 'guitar', short: 'Strum', name: 'Strumming', act: 'strumming', way: 'strum', say: 'strumming', lessons: plus(STRUM_COURSE, ADV_STRUM),
+    about: 'Rhythm guitar, from four plain strokes to boom-chuck, bass runs, waltz and shuffle. If you are new to a pick, start here.',
+    hard: 'Two chords to the bar and nothing wasted. Western swing comping, ninths and thirteenths, bass runs at bluegrass speed, a sixteenth-note train beat and accents that fight the beat.' },
+  { id: 'flat', inst: 'guitar', short: 'Flatpick', name: 'Flatpicking', act: 'flatpicking', way: 'pick', say: 'flatpicking', lessons: plus(FLAT_COURSE, ADV_FLAT),
+    about: 'Single notes with a pick, bluegrass style: scales, the G run and three fiddle tunes. It helps to have boom-chuck in your hands first.',
+    hard: 'Five fiddle tunes, whole, at jam speed. In between: open strings up the neck, down-down-up crosspicking, one line from the third fret to the twelfth, and an eight-bar break.' },
+  { id: 'lead', inst: 'guitar', short: 'Lead', name: 'Country lead', act: 'lead guitar', way: 'pick', say: 'lead guitar', lessons: plus(LEAD_COURSE, ADV_LEAD),
+    about: 'The Telecaster course: the country scale, slides, bends, sixths and chicken picking, ending in an eight-bar solo. Light strings help with the bends.',
+    hard: 'Banjo rolls, open-string cascades, chicken picking in sixteenths, chromatic double-stops, sixths that follow the changes, steel bends with a release, swing enclosures, and a sixteen-bar solo that uses them all.' },
   { id: 'bass', inst: 'bass', short: 'Bass', name: 'Bass', act: 'bass', way: null, say: 'bass mode', lessons: BASS_COURSE, about: '' },
 ];
 export const coursesFor = (inst) => COURSES.filter((c) => c.inst === inst);
 /** The course being followed: the chosen one if it suits the instrument, otherwise that instrument's first. */
 export const courseFor = (inst, id) => COURSES.find((c) => c.inst === inst && c.id === id) ?? COURSES.find((c) => c.inst === inst);
+/** One level of a course. Courses without advanced lessons, such as bass, have only the one. */
+export const courseAt = (course, level) => {
+  if (!course.hard) return { ...course, level: null };
+  const hard = level === 'advanced';
+  return { ...course, level: hard ? 'advanced' : 'basics', about: hard ? course.hard : course.about, lessons: course.lessons.filter((l) => Boolean(l.adv) === hard) };
+};
 export const courseOf = (lessonId) => COURSES.find((c) => c.lessons.some((l) => l.id === lessonId)) ?? null;

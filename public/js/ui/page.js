@@ -6,7 +6,10 @@ const arrow = (r, x, y, cls) => { const k = r === 'd' ? 1 : -1; return s('path',
 
 export function drawPage(score, { hands = 'both', width = 900, onBar }) {
   const n = score.tuning.length; const gap = 21; const top = 40; const H = top + gap * (n - 1) + 48;
-  const per = width >= 1000 ? 4 : width >= 640 ? 2 : 1;
+  // Fewer bars to a line when the notes would touch.
+  const finest = Math.min(1, ...score.bars.flatMap((b) => { const ts = [...new Set(b.notes.map((x) => x.t))].sort((x, y) => x - y); return ts.slice(1).map((t, i) => t - ts[i]); }));
+  const fits = (k) => ((width / k - 26) / score.beats) * finest >= 21;
+  const per = width >= 1000 && fits(4) ? 4 : width >= 640 && fits(2) ? 2 : 1;
   const W = width / per; const left = 20; const bw = (W - left - 6) / score.beats;
   const showR = hands === 'both' || hands === 'right'; const showL = hands === 'both' || hands === 'left';
   const tight = bw < 90; // no room for whole words over eighth notes

@@ -19,10 +19,11 @@ export function songsView(app) {
   function draw() {
     const row = (id, title, meta, extra) => h('li', {}, h('button', { type: 'button', class: 'song', onclick: () => app.open(id) }, h('strong', {}, title), h('span', {}, meta)), extra);
     const mine = store.songs.filter((x) => x.kind === 'chart' || x.inst === inst);
-    const level = { 1: 'Gentle', 2: 'Middling', 3: 'Busy' };
+    const level = { 1: 'Gentle', 2: 'Middling', 3: 'Busy', 4: 'Fast', 5: 'Flat out' };
+    const shelf = app.course.level === 'advanced' ? [...SONGS].sort((a, b) => b.level - a.level) : SONGS;
     fill(list,
       mine.map((x) => row(x.id, x.title, x.kind === 'chart' ? `Your chord chart, ${x.chords.length} bars` : x.kind === 'coach' ? 'Written by the coach' : 'Your tab', h('button', { type: 'button', class: 'quiet', 'aria-label': `Remove ${x.title}`, onclick: () => { store.removeSong(x.id); draw(); app.toast(`Removed ${x.title}.`, { action: ['Undo', () => { store.addSong(x); draw(); }] }); } }, 'Remove'))),
-      SONGS.map((x) => row(songRef(x, app.course), x.title, [`${x.credit}. ${level[x.level]}, key of ${x.key}, ${x.bpm} beats a minute.`, inst === 'guitar' && ` ${x.ways.map((w, i) => (i ? WAYS[w].toLowerCase() : WAYS[w])).join(', ')}.`])));
+      shelf.map((x) => row(songRef(x, app.course), x.title, [`${x.credit}. ${level[x.level]}, key of ${x.key}, ${x.bpm} beats a minute.`, inst === 'guitar' && ` ${x.ways.map((w, i) => (i ? WAYS[w].toLowerCase() : WAYS[w])).join(', ')}.`])));
   }
   draw();
 
@@ -102,5 +103,5 @@ export function songsView(app) {
         report, save,
         app.coach.provider && h('div', { class: 'compose' }, h('h2', {}, 'Have the coach write one'), h('p', {}, 'Claude drafts it. The app then checks that every note exists, fits the key and can be reached by a human hand.'), h('label', { class: 'field' }, h('span', {}, 'What would help you?'), ask), askGo, askSay))));
   look();
-  return { el, hints: ['open Red River Valley', 'open Back Porch Roll', 'today'], context: () => ({ screen: 'songs', instrument: inst }), run: () => false };
+  return { el, hints: [...(app.course.level === 'advanced' ? ['open The Entertainer', 'open Red Haired Boy'] : ['open Red River Valley', 'open Back Porch Roll']), 'today'], context: () => ({ screen: 'songs', instrument: inst }), run: () => false };
 }

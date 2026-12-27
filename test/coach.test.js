@@ -24,7 +24,7 @@ test('a generated piece is checked for notes that do not exist, impossible stret
   const r = checkPiece({ title: 'T', key: 'C', bpm: 9000, tip: 'x', bars: [bad] }, 'guitar');
   assert.equal(r.checked.dropped, 2);
   assert.equal(r.checked.outside, 1);
-  assert.equal(r.score.bpm, 180);
+  assert.equal(r.score.bpm, 240);
   const stretch = { chord: null, notes: [{ beat: 0, string: 6, fret: 1 }, { beat: 0, string: 4, fret: 14 }, { beat: 0, string: 1, fret: 7 }, { beat: 1, string: 6, fret: 1 }] };
   assert.throws(() => checkPiece({ title: 'T', key: 'C', bpm: 70, tip: '', bars: [stretch] }, 'guitar'), (e) => e.code === 'unplayable' && e.bar === 1);
 });

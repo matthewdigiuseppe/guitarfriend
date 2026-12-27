@@ -7,9 +7,9 @@ import { Voice } from './voice/voice.js';
 import { parseCommand, HELP } from './voice/commands.js';
 import { Coach, coachProblem } from './coach/coach.js';
 import { SONGS } from './content/songs.js';
-import { COURSES, courseFor, courseOf } from './content/lessons.js';
+import { COURSES, courseAt, courseFor, courseOf } from './content/lessons.js';
 import { findLesson, findSong, findCustom, customItem, songRef } from './content/find.js';
-import { isLearned } from './coach/plan.js';
+import { grade, isLearned } from './coach/plan.js';
 import { chordShapes } from './music/shapes.js';
 import { parseChord, chordInWords } from './music/theory.js';
 import { todayView, planFor } from './views/today.js';
@@ -31,7 +31,7 @@ function start(kept) {
     neckState: { root: 'G', scale: 'major pentatonic', labels: 'names', bpm: 84 }, theoryState: { key: 'G', prog: '1 4 1 5' },
     view: null, name: '', back: [],
   };
-  Object.defineProperty(app, 'course', { get: () => courseFor(app.inst, store.data.settings.course) });
+  Object.defineProperty(app, 'course', { get: () => courseAt(courseFor(app.inst, store.data.settings.course), store.data.settings.level) });
   if (kept?.neck) Object.assign(app.neckState, kept.neck);
   if (kept?.theory) Object.assign(app.theoryState, kept.theory);
 
@@ -54,8 +54,8 @@ function start(kept) {
   app.open = (id) => { const item = app.find(id); if (item) app.openItem(item); };
 
   // --- sessions ---
-  // Each course keeps its own plan for the day, so switching over and back loses nothing.
-  const planKey = () => (app.course.id === 'fingers' || app.course.id === 'bass' ? app.inst : `${app.inst}-${app.course.id}`);
+  // Each course and level keeps its own plan for the day, so switching over and back loses nothing.
+  const planKey = () => (app.course.id === 'fingers' || app.course.id === 'bass' ? app.inst : `${app.inst}-${app.course.id}`) + (app.course.level === 'advanced' ? '-advanced' : '');
   app.session = () => {
     let s = store.data.session[planKey()]; const day = new Date().toDateString();
     if (!s || s.day !== day) { s = { day, index: 0, blocks: planFor(app) }; store.setSession(planKey(), s); }
@@ -74,12 +74,32 @@ function start(kept) {
     if (by > 0) store.setSession(planKey(), { ...s, index: Math.max(s.index, i) });
     if (i >= s.blocks.length) { app.go('today'); app.say('That’s today done. Well played.'); } else if (i >= 0) app.openBlock(i); else app.go('today');
   }
-  app.levelWords = () => { const { lessons: c, name } = app.course; const n = c.findIndex((l) => !isLearned(store.data.progress[app.inst][l.id], l)); return n === -1 ? `has finished the ${name.toLowerCase()} course` : `${name.toLowerCase()} course, working on lesson ${n + 1} of ${c.length}, "${c[n].title}"`; };
+  app.levelWords = () => { const { lessons: c, name, level } = app.course; const pre = level === 'advanced' ? 'advanced: an experienced player, ' : ''; const n = c.findIndex((l) => !isLearned(store.data.progress[app.inst][l.id], l)); return pre + (n === -1 ? `has finished the ${name.toLowerCase()} course` : `${name.toLowerCase()} course, working on lesson ${n + 1} of ${c.length}, "${c[n].title}"`); };
   app.setCourse = (id) => {
     const c = COURSES.find((x) => x.id === id); if (!c) return;
     if (c.inst !== app.inst) app.setInstrument(c.inst);
     if (c.inst === 'guitar') store.setting({ course: id });
     if (app.name === 'today') { app.view.redraw(); drawHints(); } else app.go('today');
+  };
+
+  app.setLevel = (level) => {
+    if (app.inst === 'bass') return app.say('Harder lessons are for guitar. Say “guitar” first.');
+    store.setting({ level });
+    if (app.name === 'today') { app.view.redraw(); drawHints(); } else app.go('today');
+    return app.say(level === 'advanced' ? `Advanced ${app.course.name.toLowerCase()}. ${app.course.lessons.length} lessons.` : `Basics. ${app.course.lessons.length} lessons.`);
+  };
+  /** The player knows this lesson already: drop it from today's plan and open what comes next. */
+  app.known = () => {
+    const { item, block } = app; const course = item && courseOf(item.id);
+    if (!course || app.name !== 'practice') return app.say('Open a lesson first, then say that.');
+    const { progress, message } = grade(store.data.progress[app.inst][item.id], item, 'known', Date.now());
+    store.setProgress(app.inst, item.id, progress);
+    const s = app.session(); const plan = planFor(app); const at = Math.max(0, plan.findIndex((b) => b.id.startsWith('new-')));
+    if (block || s.blocks.slice(s.index).some((b) => b.ref === item.id)) store.setSession(planKey(), { day: new Date().toDateString(), index: block ? at : 0, blocks: plan });
+    const list = courseAt(course, item.adv ? 'advanced' : 'basics').lessons; const i = list.findIndex((l) => l.id === item.id);
+    const next = [...list.slice(i + 1), ...list.slice(0, i)].find((l) => !isLearned(store.data.progress[app.inst][l.id], l));
+    if (!next) app.go('today'); else if (block) app.openBlock(at); else app.open(next.id);
+    app.toast(next ? `${message} Next: ${app.item.title}.` : `${message} That was the last one in this course.`, { say: !block });
   };
 
   // --- instrument ---
@@ -113,6 +133,7 @@ function start(kept) {
   // --- one place where every command lands, spoken, typed, tapped or suggested by the coach ---
   app.run = (c) => {
     if (c.type === 'stop') { voice.hush(); app.view.run?.(c); if (app.player.playing) app.player.stop(); return; }
+    if (c.type === 'rate' && c.grade === 'known') return app.known();
     const done = app.view.run?.(c);
     if (done) { if (typeof done === 'string') { if (!/^\d+$/.test(done)) app.toast(done); if (!app.player.playing) app.speak(done); } return; }
     switch (c.type) {
@@ -121,6 +142,8 @@ function start(kept) {
       case 'next': return app.block ? nextBlock(1) : app.name === 'practice' ? nextItem(1) : app.startSession();
       case 'back': return app.block && app.block.index > 0 ? nextBlock(-1) : app.go(app.name === 'practice' ? (VIEWS[app.from] ? app.from : 'today') : 'today');
       case 'course': app.setCourse(c.course); return app.say(`${app.course.name}. ${app.course.lessons.length} lessons.`);
+      case 'level': return app.setLevel(c.level);
+      case 'rate': return app.course.level === 'basics' && c.grade === 'easy' ? app.setLevel('advanced') : app.toast('Rate a run on the practice screen. Open a song or a lesson first.');
       case 'lesson': { const l = app.course.lessons[c.n - 1]; return l ? app.open(l.id) : app.say(`This course has ${app.course.lessons.length} lessons.`); }
       case 'way': return app.toast('Open a song first, then say how you want to play it.');
       case 'instrument': app.setInstrument(c.inst); return app.say(c.inst === 'bass' ? 'Bass it is.' : 'Back to guitar.');
@@ -140,14 +163,14 @@ function start(kept) {
     }
   };
   function nextItem(by) {
-    const course = courseOf(app.item?.id)?.lessons ?? []; const i = course.findIndex((l) => l.id === app.item?.id);
+    const home = courseOf(app.item?.id); const course = home ? courseAt(home, app.item.adv ? 'advanced' : 'basics').lessons : []; const i = course.findIndex((l) => l.id === app.item?.id);
     if (i >= 0) return app.open(course[(i + by + course.length) % course.length].id);
     const j = SONGS.findIndex((x) => 's-' + x.id === app.item?.id?.split('--')[0]); return app.open(songRef(SONGS[(j + by + SONGS.length) % SONGS.length], app.course));
   }
   const plain = (t) => t.toLowerCase().replace(/[^a-z0-9 ]/g, '');
   function openByName(q) {
     const said = plain(q).trim(); const words = said.split(' ').filter((w) => !['the', 'a', 'to', 'song', 'lesson'].includes(w));
-    const all = [...store.songs.map((x) => [x.id, x.title]), ...SONGS.map((x) => [songRef(x, app.course), x.title]), ...[app.course, ...COURSES.filter((c) => c.inst === app.inst && c !== app.course)].flatMap((c) => c.lessons).map((x) => [x.id, x.title])];
+    const all = [...store.songs.map((x) => [x.id, x.title]), ...SONGS.map((x) => [songRef(x, app.course), x.title]), ...[app.course, ...COURSES.filter((c) => c.inst === app.inst)].flatMap((c) => c.lessons).map((x) => [x.id, x.title])];
     const best = all.map(([id, t]) => [id, (plain(t) === said ? 1 : 0) + words.filter((w) => plain(t).split(' ').some((x) => x === w || (w.length > 3 && x.startsWith(w)))).length / Math.max(1, words.length)]).sort((a, b) => b[1] - a[1])[0];
     if (best?.[1] >= 0.5) return app.open(best[0]);
     app.say(`I don’t have ${q}. Paste a tab for it under Songs.`); return app.name === 'songs' ? null : app.go('songs');

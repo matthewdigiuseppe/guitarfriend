@@ -25,6 +25,8 @@ export class Stage {
       n.word = n.acc && !n.tech && mates.some((m) => m.acc && m.s < n.s) ? null : techWord(n);
     }
     this.misses = score.bars.flatMap((b, i) => (b.miss ?? []).map((m) => ({ at: i * score.beats + m.t, sign: m.r })));
+    const starts = [...new Set(this.notes.map((n) => n.at))].sort((x, y) => x - y);
+    this.finest = starts.slice(1).reduce((m, t, i) => Math.min(m, t - starts[i]), 1);
     this.late = score.swing ? 2 / 3 : 0.5;
     this.buzz = Array.from({ length: this.strings }, () => ({ amp: 0, at: 0 }));
     this.size();
@@ -56,7 +58,8 @@ export class Stage {
     this.font = v('--sans') || 'sans-serif';
   }
   start() { if (!this.raf) { const tick = (t) => { this.raf = requestAnimationFrame(tick); this.draw(t); }; this.raf = requestAnimationFrame(tick); } }
-  get ppb() { return this.base * ZOOMS[Math.min(4, Math.max(0, 2 + this.zoom))]; }
+  /** Pixels to a beat. Fast tunes are drawn closer together, down to where notes would touch, so you can read further ahead. */
+  get ppb() { const close = Math.min(this.base, (2 * this.r + 4) / this.finest); return Math.max(close, this.base * Math.min(1, 160 / this.player.bpm)) * ZOOMS[Math.min(4, Math.max(0, 2 + this.zoom))]; }
   y(s) { return this.lane.top + (s - 1) * this.gap; }
 
   bind() {

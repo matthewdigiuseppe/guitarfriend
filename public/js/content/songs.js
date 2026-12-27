@@ -103,11 +103,20 @@ const defs = [
       E4:.5 G4:1 E4:.5 G4:1 E4:.5 G4:.5  A4:.5 G4:.5 E4:.5 D4:.5 C4:.5 A3:.5 G3:.5 B3:.5  A3:.5 B3:.5 A3:.5 G3:.5 E3:.5 G3:.5 A3:.5 B3:.5  C4:.5 A3:.5 G3:.5 E3:.5 D3:.5 C3:.5 C3:1`,
   },
   {
-    id: 'entertainer', title: 'The Entertainer', key: 'C', bpm: 160, level: 5, credit: 'Scott Joplin, 1902', bars: ENTERTAINER.BARS,
+    id: 'entertainer', title: 'The Entertainer', key: 'C', bpm: 160, level: 4, credit: 'Scott Joplin, 1902', bars: ENTERTAINER.BARS,
     note: 'The first strain, with Joplin’s melody over an alternating thumb. He asked for it "Not fast".',
     chords: ENTERTAINER.CHORDS, melody: ENTERTAINER.MELODY,
   },
 ];
+/** The second half of a fiddle tune, high enough on the neck to leave room for a thumb underneath. */
+const secondHalf = (id, o) => { const d = defs.find((x) => x.id === id); return { ...d, low: false, chords: d.chords.slice(8), melody: d.melody.trim().split(/\s{2,}/).slice(8).join('  '), ...o(d) }; };
+defs.push(
+  secondHalf('soldiers-joy', (d) => ({ id: 'soldiers-joy-high', title: 'Soldier’s Joy, high part', bpm: 168, level: 4,
+    melody: d.melody.trim().split(/\s{2,}/).slice(8, 15).join('  ') + '  E4:1 D4:1 D4:1 D4:.5 E4:.5',
+    note: 'The second half of the fiddle tune with your own bass line under it. Fiddle speed on top, boom-chuck below.' })),
+  secondHalf('devils-dream', () => ({ id: 'devils-dream-high', title: 'Devil’s Dream, high part', bpm: 168, level: 5, strings: [1, 2, 3, 4],
+    note: 'The second half, as fingerstyle. Nearly unbroken eighth notes over an alternating thumb, so the fingers never get a breath.' })),
+);
 
 const chartDefs = [
   { id: 'porch', title: 'Back Porch Roll', key: 'C', bpm: 80, level: 1, pattern: 'travis', chords: ['C', 'C', 'Am', 'Am', 'Fmaj7', 'G7', 'C', 'C'], note: 'One roll, four chords. The thumb moves to the fourth string for F. If it stumbles there, loop that bar.' },
@@ -123,7 +132,7 @@ export const CHARTS = Object.fromEntries(defs.map((d) => [d.id, d.chords]));
 export const SONGS = [
   ...defs.map((d) => ({
     ...d,
-    guitar: d.low ? pickMelody(d) : d.bars ? makeScore({ bars: d.bars, title: d.title, bpm: d.bpm }) : arrangeMelody({ melody: line(d.melody), chords: d.chords, title: d.title, bpm: d.bpm, beats: 4 }),
+    guitar: d.low ? pickMelody(d) : d.bars ? makeScore({ bars: d.bars, title: d.title, bpm: d.bpm }) : arrangeMelody({ melody: line(d.melody), chords: d.chords, title: d.title, bpm: d.bpm, beats: 4, ...(d.strings ? { strings: d.strings } : {}) }),
     pick: pickMelody(d),
     strum: strummed(d),
     ways: [...(d.low ? [] : ['fingers']), 'strum', 'pick'],

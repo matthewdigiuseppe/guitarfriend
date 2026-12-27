@@ -104,7 +104,7 @@ export function parseCommand(raw) {
   if (/^(3 quarter speed|three quarter speed)$/.test(t)) return { type: 'speed', percent: 75 };
   if (/^(full speed|normal speed|song speed|up to speed|regular speed|original speed|original tempo)$/.test(t)) return { type: 'speed', percent: 100 };
   if ((m = /^(?:speed )?(\d{2,3}) ?(?:%|percent)(?: speed)?$/.exec(t))) return Number(m[1]) >= 25 && Number(m[1]) <= 200 ? { type: 'speed', percent: Number(m[1]) } : null;
-  if ((m = /^(?:set )?(?:the )?(?:tempo|speed|bpm|metronome)(?: to| at)? (\d{2,3})$/.exec(t)) || (m = /^(\d{2,3}) (?:bpm|beats per minute|beats a minute)$/.exec(t)) || (m = /^(?:play |go )?at (\d{2,3})$/.exec(t))) return Number(m[1]) >= 30 && Number(m[1]) <= 240 ? { type: 'tempo', bpm: Number(m[1]) } : null;
+  if ((m = /^(?:set )?(?:the )?(?:tempo|speed|bpm|metronome)(?: to| at)? (\d{2,3})$/.exec(t)) || (m = /^(\d{2,3}) (?:bpm|beats per minute|beats a minute)$/.exec(t)) || (m = /^(?:play |go )?at (\d{2,3})$/.exec(t))) return Number(m[1]) >= 30 && Number(m[1]) <= 280 ? { type: 'tempo', bpm: Number(m[1]) } : null;
   if (/^(a (bit|little) |little |much |way )?(slower|slow down|slow it down|too fast|slow)( down)?$/.test(t)) return { type: 'nudge', by: /much|way/.test(t) ? -15 : -5 };
   if (/^(a (bit|little) |little |much |way )?(faster|speed up|speed it up|too slow|quicker|fast)$/.test(t)) return { type: 'nudge', by: /much|way/.test(t) ? 15 : 5 };
 
@@ -133,10 +133,14 @@ export function parseCommand(raw) {
 
   if (/^(next|next 1|skip|next lesson|next block|move on|next song)$/.test(t)) return { type: 'next' };
   if (/^(back|previous|go back|last 1|previous lesson)$/.test(t)) return { type: 'back' };
-  if (/^(clean|got it|nailed it|that was clean|perfect|easy|too easy|good)$/.test(t)) return { type: 'rate', grade: 'clean' };
+  if (/^(i (already )?know (this|it)( 1| lesson)?|know (this|it)( 1)?|i can (already )?play (this|it)( 1)?|already know (this|it)( 1)?|skip this lesson)$/.test(t)) return { type: 'rate', grade: 'known' };
+  if (/^((thats |that was |its |this is )?(way |far |much )?(too )?easy|no problem)( for me)?$/.test(t)) return { type: 'rate', grade: 'easy' };
+  if (/^(clean|got it|nailed it|that was clean|perfect|good)$/.test(t)) return { type: 'rate', grade: 'clean' };
   if (/^(shaky|almost|nearly|ok ish|so so|not quite|close)$/.test(t)) return { type: 'rate', grade: 'shaky' };
   if (/^(lost it|missed it|too hard|messed up|i messed up|lost|bad)$/.test(t)) return { type: 'rate', grade: 'lost' };
 
+  if (/^((give me )?(something|the)? ?(harder|more challenging)( 1s?| lessons?| stuff)?|challenge me|(go )?advanced( level| mode| lessons?| course)?|(the )?hard lessons)$/.test(t)) return { type: 'level', level: 'advanced' };
+  if (/^((back to )?(the )?basics?( level| lessons?| course)?|beginner( level| lessons?)?|easier lessons)$/.test(t)) return { type: 'level', level: 'basics' };
   if ((m = /^(?:open |switch to |teach me |learn |do |lets do )?(?:the )?(?:country )?(finger ?picking|finger ?style|travis picking|strumming|rhythm(?: guitar)?|flat ?picking|bluegrass(?: guitar)?|lead(?: guitar)?|soloing)(?: (?:course|lessons?))?$/.exec(t))) return { type: 'course', course: /^(finger|travis)/.test(m[1]) ? 'fingers' : /^(strum|rhythm)/.test(m[1]) ? 'strum' : /^(flat|blue)/.test(m[1]) ? 'flat' : 'lead' };
   if ((m = /^(?:open |go to |play )?lesson (\d{1,2})$/.exec(t))) return Number(m[1]) >= 1 ? { type: 'lesson', n: Number(m[1]) } : null;
   if (/^(strum it|strum this( song)?|play the chords|strummed)$/.test(t)) return { type: 'way', way: 'strum' };
@@ -174,7 +178,7 @@ export function parseCommand(raw) {
 
 /** Things worth saying on each screen, shown next to the microphone. */
 export const HINTS = {
-  today: ['start practice', 'strumming', 'flatpicking', 'lead guitar', 'fingerpicking', 'lesson 2', 'tuner', 'bass mode'],
+  today: ['start practice', 'strumming', 'flatpicking', 'lead guitar', 'fingerpicking', 'harder', 'basics', 'lesson 2', 'tuner', 'bass mode'],
   todayBass: ['start practice', 'tuner', 'songs', 'guitar mode'],
   practice: ['play', 'slower', 'half speed', 'loop bar 2', 'just the thumb', 'clean', 'the hard part'],
   songs: ['open Red River Valley', 'back'],
@@ -189,8 +193,8 @@ export const HELP = [
   ['Loop', ['loop bar 3', 'loop bars 2 to 4', 'the hard part', 'loop off']],
   ['Parts', ['just the thumb', 'just the fingers', 'just the bass', 'just the strum', 'both', 'band on', 'click off']],
   ['View', ['moving', 'page', 'bigger', 'left hand fingers', 'no fingers']],
-  ['After a run', ['clean', 'shaky', 'lost it', 'next']],
-  ['Courses', ['strumming', 'flatpicking', 'lead guitar', 'fingerpicking', 'lesson 3']],
+  ['After a run', ['clean', 'too easy', 'shaky', 'lost it', 'I know this one', 'next']],
+  ['Courses', ['strumming', 'flatpicking', 'lead guitar', 'fingerpicking', 'lesson 3', 'harder', 'basics']],
   ['Songs', ['open Old Joe Clark', 'strum it', 'pick the melody', 'fingerpick it']],
   ['Look something up', ['show me B flat minor', 'E minor pentatonic', 'key of D', 'jam in G']],
   ['Get about', ['today', 'songs', 'scales', 'theory', 'tuner', 'bass mode', 'guitar mode']],
