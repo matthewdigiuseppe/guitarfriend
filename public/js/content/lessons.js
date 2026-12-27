@@ -9,6 +9,7 @@ import { ADV_FINGERS } from './advanced-fingers.js';
 import { ADV_STRUM } from './advanced-strum.js';
 import { ADV_FLAT } from './advanced-flat.js';
 import { ADV_LEAD } from './advanced-lead.js';
+import { GUITAR_LICKS, BASS_LICKS } from './licks.js';
 
 const g = (bars, rest) => makeScore({ inst: 'guitar', bars, ...rest });
 const b = (bars, rest) => makeScore({ inst: 'bass', bars, ...rest });
@@ -122,7 +123,12 @@ export const COURSES = [
   { id: 'lead', inst: 'guitar', short: 'Lead', name: 'Country lead', act: 'lead guitar', way: 'pick', say: 'lead guitar', lessons: plus(LEAD_COURSE, ADV_LEAD),
     about: 'The Telecaster course: the country scale, slides, bends, sixths and chicken picking, ending in an eight-bar solo. Light strings help with the bends.',
     hard: 'Banjo rolls, open-string cascades, chicken picking in sixteenths, chromatic double-stops, sixths that follow the changes, steel bends with a release, swing enclosures, and a sixteen-bar solo that uses them all.' },
-  { id: 'bass', inst: 'bass', short: 'Bass', name: 'Bass', act: 'bass', way: null, say: 'bass mode', lessons: BASS_COURSE, about: '' },
+  { id: 'licks', inst: 'guitar', short: 'Licks', name: 'Scale licks', act: 'licks', way: 'pick', say: 'licks', unit: 'licks', lessons: GUITAR_LICKS,
+    about: 'One short lick for each of six scales, two bars long. They all move to other keys.',
+    hard: 'All eight scales from the neck, turned into music: both thirds, swing lines, blues triplets, bends, a pedal note, groups of five, wide skips and three-note-per-string slurs. Most move to any key.' },
+  { id: 'bass', inst: 'bass', short: 'Lessons', name: 'Bass', act: 'bass', way: null, say: 'bass lessons', lessons: BASS_COURSE, about: '' },
+  { id: 'bass-licks', inst: 'bass', short: 'Licks', name: 'Bass licks', act: 'bass', way: null, say: 'licks', unit: 'licks', lessons: BASS_LICKS,
+    about: 'Short tunes made from scales, easiest first. Pick any one and loop it.' },
 ];
 export const coursesFor = (inst) => COURSES.filter((c) => c.inst === inst);
 /** The course being followed: the chosen one if it suits the instrument, otherwise that instrument's first. */

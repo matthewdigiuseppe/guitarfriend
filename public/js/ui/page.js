@@ -1,6 +1,6 @@
 // The still view: every bar on the page at once, with a marker that moves instead of the music.
 import { h, s } from './dom.js';
-import { techWord, isStroke } from '../music/score.js';
+import { techWord, shortWord, isStroke } from '../music/score.js';
 
 const arrow = (r, x, y, cls) => { const k = r === 'd' ? 1 : -1; return s('path', { d: `M${x} ${y - 7 * k}V${y + 7 * k}M${x - 4.5} ${y + 2.5 * k}L${x} ${y + 7 * k}L${x + 4.5} ${y + 2.5 * k}`, class: cls }); };
 
@@ -26,7 +26,7 @@ export function drawPage(score, { hands = 'both', width = 900, onBar }) {
       const x = left + note.t * bw; const y = top + (note.s - 1) * gap; const thumb = note.part === 'thumb';
       const mates = bar.notes.filter((m) => m.t === note.t && m.s > note.s);
       const stack = new Set(mates.filter((m) => m.r && m.r !== note.r).map((m) => m.r)).size;
-      const word = note.acc && !note.tech && bar.notes.some((m) => m.t === note.t && m.acc && m.s < note.s) ? null : tight && note.tech !== 'b' && 'hp/\\'.includes(note.tech ?? '?') ? note.tech : techWord(note);
+      const word = note.acc && !note.tech && bar.notes.some((m) => m.t === note.t && m.acc && m.s < note.s) ? null : tight ? shortWord(note) : techWord(note);
       const g = s('g', { class: `mark mark-${thumb ? 'thumb' : 'finger'}` },
         thumb ? s('rect', { x: x - 9.5, y: y - 9.5, width: 19, height: 19, rx: 4 }) : s('circle', { cx: x, cy: y, r: 9.8 }),
         s('text', { x, y: y + 4.6, 'text-anchor': 'middle', class: 'small' }, note.tech === 'x' ? 'x' : note.f),

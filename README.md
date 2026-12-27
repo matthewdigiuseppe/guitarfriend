@@ -8,13 +8,16 @@ A hands-free practice partner for country guitar, with a bass mode.
 | Strumming | 12 lessons: four down-strokes to boom-chuck, bass runs, waltz, shuffle and the F barre | 6 lessons: Western swing comping, ninths and thirteenths, bass runs at speed, train beat, moving inner voices |
 | Flatpicking | 10 lessons: alternate picking, the G run, Carter style, crosspicking, fiddle tunes | 9 lessons: five whole fiddle tunes, open strings up the neck, down-down-up crosspicking, an eight-bar break |
 | Country lead | 11 lessons: pentatonic, chord tones, slides, bends, sixths, chicken picking, a solo | 8 lessons: banjo rolls, cascades, chromatic double-stops, bends with a release, enclosures, a sixteen-bar solo |
+| Scale licks | 6 licks: major and minor pentatonic, country, blues, mixolydian, major | 14 licks: both thirds, three-octave runs, groups of five, string skipping, broken thirds, pedal notes, bends on three strings, legato in sixes |
 | Bass | 8 lessons: roots to walking lines | |
+| Bass licks | 10 licks from eight scales, easiest first, ending with a fill in bar four | |
 
 Guitar opens on Advanced. The switch is on the Today screen, or say "basics" or "harder".
 
 - Tab slides along fixed strings at the tempo of the tune. Change the speed by knob, button, arrow keys or voice.
 - Finger positions for both hands, worked out by code. Ask for easier ones.
-- A short daily plan: one new thing, one old thing, the new thing again, then a tune. Lessons due in your other courses come back for review.
+- Licks change key while the band plays: press Next key, or say "next key" or "play it in A". Those built on open strings stay where they are. The Neck screen lists the licks that come from the scale it shows.
+- A short daily plan: one new thing, a scale lick or something due for review, the new thing again, then a tune. Lessons due in your other courses come back for review.
 - Tempo that follows how you play: a clean run at a higher speed counts at that speed, "too easy" jumps ahead, and "I know this one" skips the lesson.
 - Songs in more than one style: fingerpicked, strummed, or the melody with a pick.
 - Paste a tab or chord sheet and play along.
@@ -46,7 +49,7 @@ Everything except the coach works without signing in. The coach uses your Claude
 
 Chrome on a computer or Android works best. Firefox has no speech recognition. The page must be on `https` or `localhost`. Chrome sends audio to Google to recognise it. Typing the same commands always works: press the keyboard button in the bottom bar.
 
-Say "help" for the list. Some to start with: "play", "slower", "half speed", "loop bars 2 to 4", "just the thumb", "clean", "too easy", "I know this one", "show me B flat minor", "jam in A", "bass mode". To change course: "strumming", "flatpicking", "lead guitar". Inside a course: "lesson 6". In a song: "strum it", "pick the melody".
+Say "help" for the list. Some to start with: "play", "slower", "half speed", "loop bars 2 to 4", "just the thumb", "clean", "too easy", "I know this one", "show me B flat minor", "jam in A", "bass mode". To change course: "strumming", "flatpicking", "lead guitar", "licks", "bass lessons". Inside a course: "lesson 6" or "lick 3". In a song: "strum it", "pick the melody".
 
 ## Limits
 

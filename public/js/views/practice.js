@@ -8,6 +8,8 @@ import { annotate, refret, explain, fingerWord } from '../music/fingering.js';
 import { freshProgress, grade, isLearned } from '../coach/plan.js';
 import { scoreBeats } from '../music/score.js';
 import { MAX_BPM } from '../audio/engine.js';
+import { KEYS, TUNINGS, neckPositions, pitchClass, scaleNotes } from '../music/theory.js';
+import { keyName } from '../content/licks.js';
 
 export function practiceView(app, item, block) {
   const { player, store, inst } = app; const { settings } = store.data;
@@ -90,6 +92,8 @@ export function practiceView(app, item, block) {
     const seen = new Map();
     for (const n of b.notes) if (!seen.has(`${n.s}-${n.f}`)) seen.set(`${n.s}-${n.f}`, { s: n.s, f: n.f, label: n.f > 0 ? n.l ?? '' : '', kind: n.part === 'thumb' ? 'thumb' : 'finger' });
     const marks = [...seen.values()]; const hi = Math.max(5, ...marks.map((m) => m.f)); const lo = marks.some((m) => m.f === 0) || hi <= 5 ? 0 : Math.min(...marks.filter((m) => m.f).map((m) => m.f));
+    // A lick is a path through a scale, so show the rest of the scale around it.
+    if (item.lick) for (const m of neckPositions(TUNINGS[inst], scaleNotes(...item.key), lo, hi)) if (!seen.has(`${m.s}-${m.f}`)) marks.push({ s: m.s, f: m.f, label: '', kind: 'ghost' });
     fill(hand,
       h('div', { class: 'hand-top' }, h('h2', {}, b.chord ? `Bar ${bar + 1}, ${b.chord}` : `Bar ${bar + 1}`), boxes.length > 0 && h('button', { type: 'button', class: 'quiet', onclick: () => app.showChord(boxes[0].name) }, 'Other ways to hold it')),
       h('div', { class: 'hand-body' }, boxes.length > 0 && h('div', { class: 'boxes' }, boxes.map((x) => chordBox({ ...x.shape, name: x.name }))), h('div', { class: 'hand-neck' }, drawNeck({ inst, from: lo, to: hi, marks, width: Math.max(280, Math.min(620, hand.clientWidth - (innerWidth > 620 ? 170 * boxes.length : 0) || 560)), rowH: inst === 'bass' ? 40 : 32, label: `Where bar ${bar + 1} sits on the neck, with left-hand fingers` }))),
@@ -124,13 +128,14 @@ export function practiceView(app, item, block) {
     hybrid: 'Arrows are the pick. m is your middle finger and a is your ring finger. No sign means the left hand makes the note.',
   })[score.hand];
   const every = score.bars.flatMap((b) => b.notes);
-  const signs = [reading, every.some((n) => n.tech === 'o') && '“harm” is a harmonic: touch the string twelve frets above the one you are holding.', every.some((n) => n.tech === 'r') && '“release” lets the bend back down without picking again.', every.some((n) => n.l === 'T') && 'T is your left thumb, hooked over the top of the neck.'].filter(Boolean).join(' ');
+  const slurs = ['h', 'p', 'b', 'r'].filter((t) => every.some((n) => n.tech === t));
+  const signs = [reading, inst === 'guitar' && slurs.length > 0 && `Where notes sit close together, words shrink to letters: ${slurs.map((t) => ({ h: 'h is hammer', p: 'p is pull', b: 'b2 is a bend of two frets', r: 'r is release' })[t]).join(', ')}.`, every.some((n) => n.tech === 'o') && '“harm” is a harmonic: touch the string twelve frets above the one you are holding.', every.some((n) => n.tech === 'r') && '“release” lets the bend back down without picking again.', every.some((n) => n.l === 'T') && 'T is your left thumb, hooked over the top of the neck.', item.lick && 'On the neck, the pale dots without a number are the rest of the scale.'].filter(Boolean).join(' ');
   const words = h('div', { class: 'words' },
     item.why && h('p', { class: 'lead' }, item.why), item.note && h('p', { class: 'lead' }, item.note),
     item.warn && h('p', { class: 'warn' }, item.warn),
     h('dl', {}, item.listen && [h('dt', {}, 'Listen for'), h('dd', {}, item.listen)], item.slip && [h('dt', {}, 'Common slip'), h('dd', {}, item.slip)], signs && [h('dt', {}, 'Signs on the tab'), h('dd', {}, signs)], [h('dt', {}, 'Left hand'), h('dd', {}, tip)]),
     h('div', { class: 'row' },
-      item.key && h('button', { type: 'button', class: 'quiet', id: 'see-scale', onclick: () => app.go('neck', { root: item.key[0], scale: item.key[1] }) }, `See ${item.key[0]} ${item.key[1]} on the neck`),
+      item.key && h('button', { type: 'button', class: 'quiet', id: 'see-scale', onclick: () => app.go('neck', { root: KEYS.find((k) => pitchClass(k) === pitchClass(item.key[0])), scale: item.key[1] }) }, `See ${item.key[0]} ${item.key[1]} on the neck`),
       h('button', { type: 'button', class: 'quiet', id: 'loop-hard', onclick: () => app.run({ type: 'loopHard' }) }, 'Loop the hard part'),
       !(item.built && inst === 'guitar') && h('button', { type: 'button', class: 'quiet', id: 'easier', onclick: () => app.run({ type: 'easier' }) }, 'Find easier positions'),
       app.coach.provider && h('button', { type: 'button', class: 'quiet', id: 'ask-coach', onclick: () => app.openCoach() }, 'Ask the coach')));
@@ -157,9 +162,27 @@ export function practiceView(app, item, block) {
     return to.name;
   }
 
+  // A lick with no open strings slides to other keys, round in fourths from where it was written.
+  const nowIn = item.keys?.findIndex((k) => pitchClass(k) === pitchClass(item.key[0]));
+  function toKey(root) {
+    const k = item.keys?.find((x) => pitchClass(x) === pitchClass(root));
+    if (!item.lick) return 'Only licks change key. This one stays as written.';
+    if (!k) return item.keys.length > 1 ? 'That key runs off the end of the neck.' : `This one is built on open strings, so it stays in ${item.key[0]}.`;
+    // Speed, loop and playing carry over: after a count-in the same bars come round in the new key.
+    const { bpm, playing } = player; const looped = player.looped && player.loop.map((x) => x / score.beats);
+    app.openItem(app.find(`${item.id}@${k}`), block); player.setBpm(bpm);
+    if (looped) player.setLoop(looped[0], looped[1] - 1);
+    if (playing) player.play();
+    return `In ${keyName(k, item.key[1])}.`;
+  }
+  const keyRow = item.lick && h('div', { class: 'ways keys' }, item.keys.length > 1
+    ? [choice({ id: 'lick-key', label: 'Key', options: item.keys.map((k) => [k, keyName(k, item.key[1])]), value: item.keys[nowIn], onchange: toKey }).el, h('button', { type: 'button', id: 'next-key', onclick: () => app.run({ type: 'nextKey' }) }, 'Next key')]
+    : h('p', {}, `In ${item.key[0]} only, because it uses open strings.`));
+
   const el = h('div', { class: 'practice' },
     h('div', { class: 'title' }, h('button', { type: 'button', class: 'backb', 'aria-label': 'Back', onclick: () => app.run({ type: 'back' }) }, '‹'), h('h1', {}, item.title), block && h('span', { class: 'inlays', role: 'img', 'aria-label': `Block ${block.index + 1} of ${block.total}` }, Array.from({ length: block.total }, (_, i) => h('i', { class: i < block.index ? 'done' : i === block.index ? 'now' : '' })))),
     item.ways?.length > 1 && h('div', { class: 'ways', role: 'group', 'aria-label': 'How to play it' }, item.ways.map((w) => h('button', { type: 'button', 'aria-pressed': String(w.way === item.way), onclick: () => playAs(w.way) }, w.name))),
+    keyRow,
     stageBox, pageBox,
     h('div', { class: 'plate' },
       h('div', { class: 'plate-blade' }, partsSwitch.el),
@@ -193,8 +216,8 @@ export function practiceView(app, item, block) {
   };
 
   return {
-    el, hints: ['play', 'slower', 'half speed', score.bars.length > 1 ? 'loop bar 2' : 'loop off', solo ? 'band off' : score.hand === 'strum' ? 'just the bass' : 'just the thumb', ...(item.ways ?? []).filter((w) => w.way !== item.way).map((w) => ({ fingers: 'fingerpick it', strum: 'strum it', pick: 'pick the melody' })[w.way]), 'clean', 'too easy', 'the hard part'],
-    context: () => ({ piece: item.title, instrument: inst, technique: { strum: 'strumming with a pick', pick: 'single notes with a pick', hybrid: 'pick and fingers together' }[score.hand] ?? 'fingers', chords: score.bars.map((b) => b.chord), bars: score.bars.length, tempo_now: player.bpm, full_speed: item.goal, clean_runs_in_a_row: progress().streak, runs: progress().runs, bar_now: shownBar + 1, loop: player.looped ? player.loop.map((x) => x / score.beats) : null, why: item.why ?? item.note, fingering_note: tip }),
+    el, hints: ['play', 'slower', 'half speed', ...(item.keys?.length > 1 ? ['next key', 'play it in A'] : []), score.bars.length > 1 ? 'loop bar 2' : 'loop off', solo ? 'band off' : score.hand === 'strum' ? 'just the bass' : 'just the thumb', ...(item.ways ?? []).filter((w) => w.way !== item.way).map((w) => ({ fingers: 'fingerpick it', strum: 'strum it', pick: 'pick the melody' })[w.way]), 'clean', 'too easy', 'the hard part'],
+    context: () => ({ piece: item.title, instrument: inst, ...(item.lick ? { built_from_scale: item.key.join(' ') } : {}), technique: { strum: 'strumming with a pick', pick: 'single notes with a pick', hybrid: 'pick and fingers together' }[score.hand] ?? 'fingers', chords: score.bars.map((b) => b.chord), bars: score.bars.length, tempo_now: player.bpm, full_speed: item.goal, clean_runs_in_a_row: progress().streak, runs: progress().runs, bar_now: shownBar + 1, loop: player.looped ? player.loop.map((x) => x / score.beats) : null, why: item.why ?? item.note, fingering_note: tip }),
     enter() { drawStrip(); setLayout(layout); ui.tempo(); ui.loop(); drawPips(); drawHand(0); stage.start(); tick(); ro.observe(pageBox); },
     leave() { player.stop(); off(); cancelAnimationFrame(raf); stage.destroy(); ro.disconnect(); },
     theme: () => stage.theme(),
@@ -214,6 +237,8 @@ export function practiceView(app, item, block) {
         case 'loopHard': { const b = score.report.hardest?.bar ?? 0; const to = Math.min(b, score.bars.length - 1); const from = Math.max(0, to - (score.report.hardest?.from !== score.report.hardest?.to ? 1 : 0)); player.setLoop(from, to); return from === to ? `Bar ${to + 1} is the hard one. Looping it.` : `Bars ${from + 1} to ${to + 1}, over the change.`; }
         case 'parts': setParts(c.parts); return true;
         case 'way': return playAs(c.way);
+        case 'key': return item.lick || c.move ? toKey(c.root) : false;
+        case 'nextKey': return item.keys?.length > 1 ? toKey(item.keys[(nowIn + 1) % item.keys.length]) : toKey('');
         case 'toggle': player.mix[c.what] = c.on; if (c.what === 'band' && solo) partsSwitch.set(c.on ? 'both' : 'fingers'); ({ band: bandT, click: clickT, countIn: countT })[c.what].set(c.on); return true;
         case 'layout': setLayout(c.layout); store.setting({ layout: c.layout }); return true;
         case 'zoom': zoom(c.by); return true;

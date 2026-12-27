@@ -151,6 +151,8 @@ const SLUR = new Set(['h', 'p', '/', '\\', 'r']);
 export const isSlur = (n) => SLUR.has(n.tech);
 /** What is written over a note, in words rather than symbols a beginner has to look up. */
 export const techWord = (n) => ({ h: 'hammer', p: 'pull', '/': 'slide', '\\': 'slide', b: `bend ${n.by}`, r: 'release', o: 'harm' })[n.tech] ?? (n.acc ? '>' : null);
+/** The same signs as tab books print them, for when the notes sit too close together for words. */
+export const shortWord = (n) => ({ h: 'h', p: 'p', '/': '/', '\\': '\\', b: `b${n.by}`, r: 'r' })[n.tech] ?? techWord(n);
 /** Strokes are drawn as arrows pointing the way the hand moves: down is toward the floor. */
 export const isStroke = (r) => r === 'd' || r === 'u';
 /**

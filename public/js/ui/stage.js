@@ -1,7 +1,7 @@
 // The tab stage. The strings stay put and ring; the tab slides along them at the speed of the music
 // and passes over a pickup, which is the moment to play it.
 import { cssVar, calm } from './dom.js';
-import { flatNotes, techWord, isStroke } from '../music/score.js';
+import { flatNotes, techWord, shortWord, isStroke } from '../music/score.js';
 
 const ZOOMS = [0.7, 0.85, 1, 1.25, 1.55];
 export class Stage {
@@ -21,12 +21,15 @@ export class Stage {
       const mates = this.notes.filter((m) => m.at === n.at);
       // One stroke across several strings gets one arrow, under the lowest of them.
       n.sign = n.r && !mates.some((m) => m.r === n.r && m.s > n.s) ? n.r : null;
+      n.roof = mates.some((m) => m.s === n.s + 1); // another note right below, so nothing fits between
       n.stack = new Set(mates.filter((m) => m.r && m.r !== n.r && m.s > n.s).map((m) => m.r)).size;
-      n.word = n.acc && !n.tech && mates.some((m) => m.acc && m.s < n.s) ? null : techWord(n);
+      n.word = n.acc && !n.tech && mates.some((m) => m.acc && m.s < n.s) ? null : techWord(n); n.brief = n.word && shortWord(n);
     }
     this.misses = score.bars.flatMap((b, i) => (b.miss ?? []).map((m) => ({ at: i * score.beats + m.t, sign: m.r })));
     const starts = [...new Set(this.notes.map((n) => n.at))].sort((x, y) => x - y);
     this.finest = starts.slice(1).reduce((m, t, i) => Math.min(m, t - starts[i]), 1);
+    this.over = this.notes.some((n) => n.s === 1 && n.word) ? 13 : 0; // words above the first string need a row of their own
+    this.under = this.finest <= 0.5 && this.notes.some((n) => n.s === this.strings && n.f > 0 && n.l) ? 13 : 0; // and so do finger numbers below the last
     this.late = score.swing ? 2 / 3 : 0.5;
     this.buzz = Array.from({ length: this.strings }, () => ({ amp: 0, at: 0 }));
     this.size();
@@ -37,8 +40,8 @@ export class Stage {
     const w = this.canvas.clientWidth || 360;
     const wide = w >= 700;
     this.gap = this.strings === 4 ? (wide ? 50 : 42) : wide ? 40 : 34;
-    this.lane = { top: wide ? 70 : 62, bottom: wide ? 58 : 52 };
-    this.r = Math.min(this.gap * 0.42, wide ? 17 : 14.5);
+    this.lane = { top: (wide ? 70 : 62) + this.over, bottom: (wide ? 58 : 52) + this.under };
+    this.r = Math.min(this.gap * 0.42, wide ? 17 : 14.5) * (this.finest < 0.4 ? (wide ? 0.9 : 0.84) : 1); // smaller for triplets and sixteenths, so more of them fit
     this.w = w; this.x0 = Math.max(74, Math.min(260, w * 0.24));
     this.base = wide ? 104 : 78;
     const dpr = Math.min(3, devicePixelRatio || 1);
@@ -58,8 +61,8 @@ export class Stage {
     this.font = v('--sans') || 'sans-serif';
   }
   start() { if (!this.raf) { const tick = (t) => { this.raf = requestAnimationFrame(tick); this.draw(t); }; this.raf = requestAnimationFrame(tick); } }
-  /** Pixels to a beat. Fast tunes are drawn closer together, down to where notes would touch, so you can read further ahead. */
-  get ppb() { const close = Math.min(this.base, (2 * this.r + 4) / this.finest); return Math.max(close, this.base * Math.min(1, 160 / this.player.bpm)) * ZOOMS[Math.min(4, Math.max(0, 2 + this.zoom))]; }
+  /** Pixels to a beat. Fast tunes are drawn closer together so you can read further ahead, but never so close that one note covers another. */
+  get ppb() { const close = (2 * this.r + 3.5) / this.finest; return Math.max(close, this.base * Math.min(1, 160 / this.player.bpm)) * ZOOMS[Math.min(4, Math.max(0, 2 + this.zoom))]; }
   y(s) { return this.lane.top + (s - 1) * this.gap; }
 
   bind() {
@@ -95,8 +98,8 @@ export class Stage {
         g.font = mono(13, 600); g.textAlign = 'center';
         for (let i = 0; i < beats; i++) {
           const bx = X(at + i); const now = !counting && Math.floor(beat) === at + i;
-          g.fillStyle = now ? c.ink : c.soft; g.fillText(i + 1, bx, first - 24);
-          g.fillStyle = c.line; g.fillRect(X(at + i + this.late) - 1, first - 30, 2, 5);
+          g.fillStyle = now ? c.ink : c.soft; g.fillText(i + 1, bx, first - 24 - this.over);
+          g.fillStyle = c.line; g.fillRect(X(at + i + this.late) - 1, first - 30 - this.over, 2, 5);
         }
       }
     }
@@ -129,6 +132,7 @@ export class Stage {
     this.pickup(first, last, player.playing);
 
     // notes
+    const room = ppb * this.finest; const tight = room < 36; const below = room < 2 * this.r + 14; // short words, and finger numbers under the note instead of beside it
     const showR = (this.hands === 'both' || this.hands === 'right');
     const showL = (this.hands === 'both' || this.hands === 'left');
     for (let k = kMin; k <= kMax; k++) for (const n of this.notes) {
@@ -149,15 +153,15 @@ export class Stage {
       g.strokeStyle = hit > 0 ? c.gold : c.guard; g.lineWidth = hit > 0 ? 3.5 : 2; g.stroke();
       g.fillStyle = c.onMark; g.textAlign = 'center'; g.font = mono(Math.round(this.r * 1.18), 800);
       g.fillText(n.tech === 'x' ? 'x' : n.f, x, y + this.r * 0.42);
-      if (showL && n.l && n.f > 0) { g.font = mono(13, 700); g.fillStyle = c.ink; g.fillText(n.l, x + this.r + 6, n.word ? y + this.r * 0.95 : y - this.r * 0.55); }
-      if (n.word) { g.font = mono(n.word === '>' ? 17 : 13, 700); g.fillStyle = c.ink; g.fillText(n.word, x, y - this.r - 5); }
-      if (showR && n.sign) this.sign(n.sign, x, last + 28 + n.stack * 17, col, mono(15, 700));
+      if (showL && n.l && n.f > 0) { g.font = mono(13, 700); g.fillStyle = c.ink; if (below && !n.roof) g.fillText(n.l, x, y + this.r + 11); else g.fillText(n.l, x + this.r + 6, n.word ? y + this.r * 0.95 : y - this.r * 0.55); }
+      if (n.word) { g.font = mono(n.word === '>' ? 17 : 13, 700); g.fillStyle = c.ink; g.fillText(tight ? n.brief : n.word, x, y - this.r - 5); }
+      if (showR && n.sign) this.sign(n.sign, x, last + 28 + this.under + n.stack * 17, col, mono(15, 700));
       g.globalAlpha = 1;
     }
     if (showR) for (let k = kMin; k <= kMax; k++) for (const m of this.misses) {
       const x = X(m.at + k * L);
       if (m.at < a - 1e-6 || m.at >= b - 1e-6 || x < -20 || x > w + 20) continue;
-      g.globalAlpha = 0.45; this.sign(m.sign, x, last + 28, c.soft); g.globalAlpha = 1;
+      g.globalAlpha = 0.45; this.sign(m.sign, x, last + 28 + this.under, c.soft); g.globalAlpha = 1;
     }
     this.last = player.playing ? beat : null;
 

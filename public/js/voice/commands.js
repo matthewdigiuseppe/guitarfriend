@@ -142,6 +142,11 @@ export function parseCommand(raw) {
   if (/^((give me )?(something|the)? ?(harder|more challenging)( 1s?| lessons?| stuff)?|challenge me|(go )?advanced( level| mode| lessons?| course)?|(the )?hard lessons)$/.test(t)) return { type: 'level', level: 'advanced' };
   if (/^((back to )?(the )?basics?( level| lessons?| course)?|beginner( level| lessons?)?|easier lessons)$/.test(t)) return { type: 'level', level: 'basics' };
   if ((m = /^(?:open |switch to |teach me |learn |do |lets do )?(?:the )?(?:country )?(finger ?picking|finger ?style|travis picking|strumming|rhythm(?: guitar)?|flat ?picking|bluegrass(?: guitar)?|lead(?: guitar)?|soloing)(?: (?:course|lessons?))?$/.exec(t))) return { type: 'course', course: /^(finger|travis)/.test(m[1]) ? 'fingers' : /^(strum|rhythm)/.test(m[1]) ? 'strum' : /^(flat|blue)/.test(m[1]) ? 'flat' : 'lead' };
+  if (/^(?:open |show me |give me |play |learn |do |lets do )?(?:the |some |a |more )?(?:scale |bass |country )?(licks?|riffs?)(?: (?:course|lessons?))?$/.test(t)) return { type: 'course', course: 'licks' };
+  if ((m = /^(?:open |go to |play )?lick (\d{1,2})$/.exec(t))) return Number(m[1]) >= 1 ? { type: 'lick', n: Number(m[1]) } : null;
+  if (/^((the )?bass (lessons|course)|back to (the )?bass lessons)$/.test(t)) return { type: 'course', course: 'bass' };
+  if (/^((try |play |do )?(it |this )?(in )?(the |a )?(next|new|another|different) key|(change|move) (the )?key)$/.test(t)) return { type: 'nextKey' };
+  if ((m = /^(?:(?:try|play|do|move|put|take) )?(?:(?:it|this|that)(?: 1| lick)? )?(?:up |down )?(?:in|into|to)(?: the key of)? ([a-g](?:[#b]| sharp| flat)?)$/.exec(t))) { const s = spokenScale(m[1]); if (s) return { type: 'key', root: s.root, move: true }; }
   if ((m = /^(?:open |go to |play )?lesson (\d{1,2})$/.exec(t))) return Number(m[1]) >= 1 ? { type: 'lesson', n: Number(m[1]) } : null;
   if (/^(strum it|strum this( song)?|play the chords|strummed)$/.test(t)) return { type: 'way', way: 'strum' };
   if (/^((flat ?)?pick (it|the (melody|tune))|play the (melody|tune)|melody with a pick)$/.test(t)) return { type: 'way', way: 'pick' };
@@ -178,8 +183,8 @@ export function parseCommand(raw) {
 
 /** Things worth saying on each screen, shown next to the microphone. */
 export const HINTS = {
-  today: ['start practice', 'strumming', 'flatpicking', 'lead guitar', 'fingerpicking', 'harder', 'basics', 'lesson 2', 'tuner', 'bass mode'],
-  todayBass: ['start practice', 'tuner', 'songs', 'guitar mode'],
+  today: ['start practice', 'strumming', 'flatpicking', 'lead guitar', 'licks', 'fingerpicking', 'harder', 'basics', 'lesson 2', 'tuner', 'bass mode'],
+  todayBass: ['start practice', 'licks', 'bass lessons', 'tuner', 'songs', 'guitar mode'],
   practice: ['play', 'slower', 'half speed', 'loop bar 2', 'just the thumb', 'clean', 'the hard part'],
   songs: ['open Red River Valley', 'back'],
   neck: ['G major pentatonic', 'jam in A', 'faster', 'stop'],
@@ -195,6 +200,7 @@ export const HELP = [
   ['View', ['moving', 'page', 'bigger', 'left hand fingers', 'no fingers']],
   ['After a run', ['clean', 'too easy', 'shaky', 'lost it', 'I know this one', 'next']],
   ['Courses', ['strumming', 'flatpicking', 'lead guitar', 'fingerpicking', 'lesson 3', 'harder', 'basics']],
+  ['Licks', ['licks', 'lick 3', 'next key', 'play it in A']],
   ['Songs', ['open Old Joe Clark', 'strum it', 'pick the melody', 'fingerpick it']],
   ['Look something up', ['show me B flat minor', 'E minor pentatonic', 'key of D', 'jam in G']],
   ['Get about', ['today', 'songs', 'scales', 'theory', 'tuner', 'bass mode', 'guitar mode']],

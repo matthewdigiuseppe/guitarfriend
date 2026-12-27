@@ -111,7 +111,7 @@ test('refret finds an easier home for an awkward line and keeps every pitch', ()
 });
 
 const everything = [
-  ...COURSES.flatMap((c) => c.lessons.map((l) => [l.id, l.score, l.adv ? 15 : c.id === 'lead' ? 10 : 7])),
+  ...COURSES.flatMap((c) => c.lessons.map((l) => [l.id, l.score, l.adv || c.unit === 'licks' ? 15 : c.id === 'lead' ? 10 : 7])),
   ...SONGS.flatMap((s) => ['guitar', 'strum', 'pick', 'bass'].filter((k) => s[k]).map((k) => [`${s.id} ${k}`, s[k], 7])),
 ];
 

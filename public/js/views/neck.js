@@ -3,6 +3,7 @@ import { drawNeck } from '../ui/neck.js';
 import { choice, toggle } from '../ui/controls.js';
 import { KEYS, SCALES, TUNINGS, scaleNotes, parseChord, neckPositions, pitchAt, transposeChord, mod, pitchClass } from '../music/theory.js';
 import { bassLine, pickProgression } from '../music/score.js';
+import { licksFor, shiftTo } from '../content/licks.js';
 
 // What a band plays behind each kind of scale, written in C or C minor.
 const JAMS = {
@@ -24,6 +25,11 @@ export function neckView(app, arg = {}) {
   const now = h('p', { class: 'jamnow', role: 'status' });
   const notesLine = h('p', { class: 'notesline' });
   const about = h('p', {});
+  const licks = h('ol', { class: 'lessons', id: 'neck-licks' });
+  /** Tunes made from the scale on screen, in the key on screen where the lick can move there. */
+  function drawLicks() {
+    fill(licks, licksFor(inst, st.scale).map((l) => { const here = shiftTo(l, st.root) !== null; return h('li', {}, h('button', { type: 'button', onclick: () => app.open(here ? `${l.id}@${st.root}` : l.id) }, h('span', { class: 'lt' }, l.title), h('span', { class: 'lb' }, `in ${here ? st.root : l.key[0]}`))); }));
+  }
 
   function window_() {
     if (st.area === 'all') return [0, 15];
@@ -43,6 +49,7 @@ export function neckView(app, arg = {}) {
     board.classList.toggle('scrolls', st.area === 'all');
     fill(notesLine, notes.map((n) => h('span', {}, h('b', {}, n.name), h('i', {}, n.degree))));
     about.textContent = SCALES[st.scale].feel;
+    if (!chord) drawLicks();
   }
   function flash(s, f) { const m = board.querySelector(`[data-at="${s}-${f}"]`); if (!m) return; m.classList.add('lit'); setTimeout(() => m.classList.remove('lit'), 260); }
 
@@ -89,7 +96,8 @@ export function neckView(app, arg = {}) {
       h('div', { class: 'opts big-opts' }, rootC.el, scaleC.el, areaC.el, bpmC.el, labT.el),
       h('div', { class: 'row' }, jamB, walkB), now,
       h('div', { class: 'twocol' }, h('div', {}, h('h2', {}, 'What it sounds like'), about, notesLine),
-        h('div', {}, h('h2', {}, 'How to use it'), h('p', {}, inst === 'bass' ? 'Start on the root, the bright note. Play it on beat one of every bar and add one other note. That is already a bass line.' : 'Start the band and play only the bright notes, one per bar. Then connect them with the others. That is how a solo follows the chords instead of floating over them.')))));
+        h('div', {}, h('h2', {}, 'How to use it'), h('p', {}, inst === 'bass' ? 'Start on the root, the bright note. Play it on beat one of every bar and add one other note. That is already a bass line.' : 'Start the band and play only the bright notes, one per bar. Then connect them with the others. That is how a solo follows the chords instead of floating over them.'))),
+      h('div', { class: 'path neck-licks' }, h('div', {}, h('h2', {}, 'Licks from this scale'), h('p', {}, 'These open in the moving tab with a band behind them.')), licks)));
   return {
     el, hints: ['G major pentatonic', 'jam in A', 'E minor pentatonic', 'faster', 'stop'], enter: () => draw(), leave: stop, theme() {},
     context: () => ({ screen: 'neck', instrument: inst, root: st.root, scale: st.scale, notes: scaleNotes(st.root, st.scale).map((n) => n.name), jamming, chord_now: jamming ? shown : null }),

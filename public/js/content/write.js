@@ -9,10 +9,11 @@ const TECH = { H: 'h', L: 'p', '/': '/', '\\': '\\', X: 'x', M: 'mute', R: 'r', 
 
 export function line(text, { step = 0.5, beats = 4, alt = null, ...common } = {}) {
   const notes = []; let at = 0; let last = null; let turn = 0;
+  const on = (t) => Math.round(t * 48) / 48; // three thirds make exactly one beat
   const stop = (t) => { for (const n of notes) if (n.open) { n.d = t - n.t; delete n.open; } };
   for (const tok of text.trim().split(/\s+/)) {
-    if (tok === '-') { at += step; continue; }
-    if (tok === '.') { stop(at); at += step; continue; }
+    if (tok === '-') { at = on(at + step); continue; }
+    if (tok === '.') { stop(at); at = on(at + step); continue; }
     if (tok[0] === '@') { at = Number(tok.slice(1)); continue; }
     const m = TOKEN.exec(tok);
     if (!m) throw new Error(`Cannot read "${tok}" in "${text}"`);
@@ -30,7 +31,7 @@ export function line(text, { step = 0.5, beats = 4, alt = null, ...common } = {}
     if (alt && !n.r && !(n.tech && 'hp/\\r'.includes(n.tech))) n.r = alt[turn++ % alt.length];
     if (d) n.d = Number(d); else n.open = true;
     notes.push(n);
-    if (!same) { last = at; at += d ? n.d : step; }
+    if (!same) { last = at; at = on(at + (d ? n.d : step)); }
   }
   stop(beats);
   return notes;

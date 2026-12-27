@@ -50,6 +50,22 @@ The topics come from working players' columns. The notes were written for this a
 
 Tests check what software can check: that one left hand can hold every note, that notes fit the key or chord unless marked as passing, that chord diagrams match their names, and that each lesson contains the thing it is about. Nobody has played these arrangements on a real guitar as part of building the app.
 
+## Scale licks
+
+All 30 phrases were written for this app. What they are made of comes from teaching columns. I read these as search summaries, not the full pages, so follow the links before leaning on them.
+
+| Material | Source |
+|---|---|
+| Groups of five and other pentatonic sequences | [Premier Guitar](https://www.premierguitar.com/lessons/shred/pentatonic-scales-guitar-shred) |
+| String skipping and wide intervals | [Guitar World](https://guitarworld.com/lessons/string-skipping-pentatonic-workout-increase-left-hand-strength-produce-great-sounding-sequences) |
+| Major pentatonic, blues and the two combined, called "country" in the app | [Premier Guitar](https://www.premierguitar.com/lessons/country/country-guitar-scales) |
+| Bass fills in the last bar of four, landing on beat one | [Talking Bass](https://www.talkingbass.net/4-simple-bass-fills-beginners/) |
+| Pentatonic bass runs and grooves | [Talking Bass](https://www.talkingbass.net/simple-pentatonic-bass-runs/), [No Treble](https://www.notreble.com/buzz/2026/06/17/major-pentatonic-bass-lines-easy-shapes-for-grooves-and-fills/) |
+
+"Next key" moves up a fourth each time, which is common advice among players ([one thread](https://www.talkbass.com/threads/memorizing-cycle-of-4ths-video.930540/)). I found no study showing that taking a lick through the keys helps. The tempos and the order are my own judgement.
+
+Tests check that every note belongs to the named scale unless marked as passing, that the left hand can hold each shape in every key on offer, and that the words name the right notes after a key change.
+
 ## Tabs
 
 [Songsterr](https://www.songsterr.com/a/wa/terms) and [Ultimate Guitar](https://www.ultimate-guitar.com/about/tos.htm) allow personal use, ban automated access and redistribution, and offer no public API. The app therefore opens a search on those sites and reads what you paste. It does not fetch from them.

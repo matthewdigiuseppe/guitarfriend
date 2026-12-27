@@ -53,8 +53,8 @@ test('the solo and the chord-tone lesson start every bar on a note of the chord'
   }
 });
 
-// Lessons whose whole point is another pattern: the pick falls through two strings at a time, or shares the work with the fingers.
-const written = (l, bar) => ['l10', 'af3'].includes(l.id) || (l.adv && l.score.hand === 'hybrid' && bar.notes.some((n) => n.r === 'm' || n.r === 'a'));
+// Lessons with their own strokes written out: the pick falls through two strings at a time, alternates through triplets, or shares the work with the fingers.
+const written = (l, bar) => ['l10', 'af3', 'ak5', 'ak10'].includes(l.id) || (l.adv && l.score.hand === 'hybrid' && bar.notes.some((n) => n.r === 'm' || n.r === 'a'));
 const falls = (t, bar) => {
   const beat = Math.floor(t + 1e-6); const on = [...new Set(bar.notes.map((n) => n.t))].filter((x) => Math.floor(x + 1e-6) === beat).map((x) => x - beat); const at = t - beat;
   if (on.some((x) => x === 0.25 || x === 0.75)) return at === 0 || at === 0.5;
@@ -81,7 +81,7 @@ test('hammers, pulls and slides carry on from the note before, on the same strin
     if (c.id === 'fingers' && !l.adv) continue;
     const last = new Map();
     for (const n of flatNotes(l.score)) {
-      if (isSlur(n)) { const p = last.get(n.s); assert.ok(p, l.id); assert.equal(p.at + p.d, n.at, `${l.id} at ${n.at}`); assert.equal(Math.sign(n.f - p.f), way[n.tech], `${l.id} at ${n.at}`); }
+      if (isSlur(n)) { const p = last.get(n.s); assert.ok(p, l.id); assert.ok(Math.abs(p.at + p.d - n.at) < 1e-9, `${l.id} at ${n.at}`); assert.equal(Math.sign(n.f - p.f), way[n.tech], `${l.id} at ${n.at}`); }
       last.set(n.s, n);
     }
   }

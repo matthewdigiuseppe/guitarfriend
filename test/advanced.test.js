@@ -61,7 +61,7 @@ test('The Entertainer keeps Joplin’s melody and a thumb note on every beat', (
 });
 
 test('every advanced lesson can be played by one left hand', () => {
-  assert.equal(hard.length, 33);
+  assert.equal(hard.length, 47);
   for (const l of hard) {
     const s = annotate(l.score); assert.deepEqual(s.report.impossible, [], l.id);
     s.bars.forEach((b, i) => {

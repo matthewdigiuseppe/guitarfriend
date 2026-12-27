@@ -2,6 +2,7 @@
 // Song ids carry the way they are played: s-red-river is fingerpicked, s-red-river--strum is strummed.
 import { SONGS } from './songs.js';
 import { COURSES } from './lessons.js';
+import { inKey, inWords, keysOf } from './licks.js';
 import { pickProgression, bassLine } from '../music/score.js';
 import { STRUMS, strumProgression } from '../music/strum.js';
 
@@ -22,12 +23,15 @@ export function bandFor(chords, { inst, hand = 'fingers', beats = 4, bpm, title 
 }
 const chordsOf = (score) => score.bars.map((b) => { const c = b.chord.split(' '); return c.length > 1 ? c : c[0]; });
 
-export function findLesson(id, inst) {
+/** A lick can be asked for in another key: ak1@A. It keeps the plain id, so progress belongs to the lick and not to the key. */
+export function findLesson(ref, inst) {
+  const [id, root] = ref.split('@');
   const course = COURSES.find((c) => c.inst === inst && c.lessons.some((l) => l.id === id));
   if (!course) return null;
-  const lesson = course.lessons.find((l) => l.id === id); const { score } = lesson;
+  const written = course.lessons.find((l) => l.id === id); const isLick = course.unit === 'licks';
+  const lesson = isLick ? inWords((root && inKey(written, root)) || written) : written; const { score } = lesson;
   const band = score.bars.every((b) => b.chord) ? bandFor(chordsOf(score), { inst, hand: score.hand, beats: score.beats, bpm: lesson.goal, title: lesson.title }) : [];
-  return { ...lesson, built: true, band, course: course.id };
+  return { ...lesson, built: true, band, course: course.id, ...(isLick ? { lick: true, ref, keys: keysOf(written) } : {}) };
 }
 
 export function findSong(id, inst) {

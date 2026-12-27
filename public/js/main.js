@@ -7,7 +7,7 @@ import { Voice } from './voice/voice.js';
 import { parseCommand, HELP } from './voice/commands.js';
 import { Coach, coachProblem } from './coach/coach.js';
 import { SONGS } from './content/songs.js';
-import { COURSES, courseAt, courseFor, courseOf } from './content/lessons.js';
+import { COURSES, courseAt, courseFor, courseOf, coursesFor } from './content/lessons.js';
 import { findLesson, findSong, findCustom, customItem, songRef } from './content/find.js';
 import { grade, isLearned } from './coach/plan.js';
 import { chordShapes } from './music/shapes.js';
@@ -31,7 +31,7 @@ function start(kept) {
     neckState: { root: 'G', scale: 'major pentatonic', labels: 'names', bpm: 84 }, theoryState: { key: 'G', prog: '1 4 1 5' },
     view: null, name: '', back: [],
   };
-  Object.defineProperty(app, 'course', { get: () => courseAt(courseFor(app.inst, store.data.settings.course), store.data.settings.level) });
+  Object.defineProperty(app, 'course', { get: () => courseAt(courseFor(app.inst, store.data.settings[app.inst === 'bass' ? 'bassCourse' : 'course']), store.data.settings.level) });
   if (kept?.neck) Object.assign(app.neckState, kept.neck);
   if (kept?.theory) Object.assign(app.theoryState, kept.theory);
 
@@ -74,11 +74,12 @@ function start(kept) {
     if (by > 0) store.setSession(planKey(), { ...s, index: Math.max(s.index, i) });
     if (i >= s.blocks.length) { app.go('today'); app.say('That’s today done. Well played.'); } else if (i >= 0) app.openBlock(i); else app.go('today');
   }
+  const count = () => `${app.course.lessons.length} ${app.course.unit ?? 'lessons'}`;
   app.levelWords = () => { const { lessons: c, name, level } = app.course; const pre = level === 'advanced' ? 'advanced: an experienced player, ' : ''; const n = c.findIndex((l) => !isLearned(store.data.progress[app.inst][l.id], l)); return pre + (n === -1 ? `has finished the ${name.toLowerCase()} course` : `${name.toLowerCase()} course, working on lesson ${n + 1} of ${c.length}, "${c[n].title}"`); };
   app.setCourse = (id) => {
     const c = COURSES.find((x) => x.id === id); if (!c) return;
     if (c.inst !== app.inst) app.setInstrument(c.inst);
-    if (c.inst === 'guitar') store.setting({ course: id });
+    store.setting({ [c.inst === 'bass' ? 'bassCourse' : 'course']: id });
     if (app.name === 'today') { app.view.redraw(); drawHints(); } else app.go('today');
   };
 
@@ -86,7 +87,7 @@ function start(kept) {
     if (app.inst === 'bass') return app.say('Harder lessons are for guitar. Say “guitar” first.');
     store.setting({ level });
     if (app.name === 'today') { app.view.redraw(); drawHints(); } else app.go('today');
-    return app.say(level === 'advanced' ? `Advanced ${app.course.name.toLowerCase()}. ${app.course.lessons.length} lessons.` : `Basics. ${app.course.lessons.length} lessons.`);
+    return app.say(level === 'advanced' ? `Advanced ${app.course.name.toLowerCase()}. ${count()}.` : `Basics. ${count()}.`);
   };
   /** The player knows this lesson already: drop it from today's plan and open what comes next. */
   app.known = () => {
@@ -141,16 +142,18 @@ function start(kept) {
       case 'session': return app.startSession();
       case 'next': return app.block ? nextBlock(1) : app.name === 'practice' ? nextItem(1) : app.startSession();
       case 'back': return app.block && app.block.index > 0 ? nextBlock(-1) : app.go(app.name === 'practice' ? (VIEWS[app.from] ? app.from : 'today') : 'today');
-      case 'course': app.setCourse(c.course); return app.say(`${app.course.name}. ${app.course.lessons.length} lessons.`);
+      case 'course': app.setCourse(c.course === 'licks' && app.inst === 'bass' ? 'bass-licks' : c.course); return app.say(`${app.course.name}. ${count()}.`);
+      case 'lick': { const list = coursesFor(app.inst).find((x) => x.unit === 'licks'); const all = courseAt(list, store.data.settings.level).lessons; const l = all[c.n - 1]; return l ? app.open(l.id) : app.say(`There are ${all.length} licks here.`); }
+      case 'nextKey': return app.toast('Open a lick first, then ask for the next key.');
       case 'level': return app.setLevel(c.level);
       case 'rate': return app.course.level === 'basics' && c.grade === 'easy' ? app.setLevel('advanced') : app.toast('Rate a run on the practice screen. Open a song or a lesson first.');
-      case 'lesson': { const l = app.course.lessons[c.n - 1]; return l ? app.open(l.id) : app.say(`This course has ${app.course.lessons.length} lessons.`); }
+      case 'lesson': { const l = app.course.lessons[c.n - 1]; return l ? app.open(l.id) : app.say(`This course has ${count()}.`); }
       case 'way': return app.toast('Open a song first, then say how you want to play it.');
       case 'instrument': app.setInstrument(c.inst); return app.say(c.inst === 'bass' ? 'Bass it is.' : 'Back to guitar.');
       case 'chord': return app.showChord(c.name);
       case 'scale': return app.go('neck', { root: c.root, scale: c.scale });
       case 'jam': app.go('neck'); return app.view.run(c);
-      case 'key': app.theoryState.key = c.root; return app.go('theory');
+      case 'key': if (c.move) return app.toast('Open a lick first, then say the key.'); app.theoryState.key = c.root; return app.go('theory');
       case 'timing': return app.go('tune', { timing: true });
       case 'open': return openByName(c.query);
       case 'help': return showHelp();
@@ -264,7 +267,7 @@ function start(kept) {
   for (const b of $('inst').children) b.addEventListener('click', () => app.setInstrument(b.dataset.i));
   addEventListener('hashchange', () => { const v = location.hash.slice(1); if (VIEWS[v] && v !== app.name) app.go(v); });
   const HERE = 'guitarfriend.here';
-  const state = () => ({ view: app.name, item: app.item?.id ?? null, song: app.item?.song ?? null, block: app.block?.index ?? null, neck: { root: app.neckState.root, scale: app.neckState.scale }, theory: { key: app.theoryState.key, prog: app.theoryState.prog } });
+  const state = () => ({ view: app.name, item: app.item?.ref ?? app.item?.id ?? null, song: app.item?.song ?? null, block: app.block?.index ?? null, neck: { root: app.neckState.root, scale: app.neckState.scale }, theory: { key: app.theoryState.key, prog: app.theoryState.prog } });
   function remember() { try { sessionStorage.setItem(HERE, JSON.stringify(state())); } catch { /* private mode */ } }
   globalThis.claude?.hot?.snapshot?.(state);
   let here = kept?.view ? kept : null;

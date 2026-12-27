@@ -35,16 +35,16 @@ export function todayView(app) {
     fill(path,
       h('div', {}, h('h2', {}, course.level === 'advanced' ? `Advanced ${course.name.toLowerCase()}` : `The ${course.name.toLowerCase()} course`),
         course.about && h('p', {}, course.about),
-        h('p', {}, learned ? `${learned} of ${lessons.length} at full speed. ` : `${lessons.length} lessons. `, inst === 'bass' ? 'Three clean runs in a row raise the tempo.' : 'Three clean runs in a row raise the tempo a little, “too easy” raises it a lot, and “I know this one” skips the lesson.')),
+        h('p', {}, learned ? `${learned} of ${lessons.length} at full speed. ` : `${lessons.length} ${course.unit ?? 'lessons'}. `, inst === 'bass' ? 'Three clean runs in a row raise the tempo.' : 'Three clean runs in a row raise the tempo a little, “too easy” raises it a lot, and “I know this one” skips the lesson.')),
       h('ol', { class: 'lessons' }, lessons.map((l) => {
         const p = progress[l.id]; const share = p ? Math.max(0.04, Math.min(1, (p.bpm - l.bpm) / (l.goal - l.bpm))) : 0;
-        return h('li', {}, h('button', { type: 'button', onclick: () => app.open(l.id) }, h('span', { class: 'lt' }, l.title), h('span', { class: 'bar', 'aria-hidden': 'true' }, h('i', { style: { width: `${share * 100}%` } })), h('span', { class: 'lb' }, p ? (isLearned(p, l) ? 'Full speed' : `${p.bpm} of ${l.goal}`) : `from ${l.bpm}`)));
+        return h('li', {}, h('button', { type: 'button', onclick: () => app.open(l.id) }, h('span', { class: 'lt' }, l.title, course.unit === 'licks' && h('small', {}, `${l.key[0]} ${l.key[1]}`)), h('span', { class: 'bar', 'aria-hidden': 'true' }, h('i', { style: { width: `${share * 100}%` } })), h('span', { class: 'lb' }, p ? (isLearned(p, l) ? 'Full speed' : `${p.bpm} of ${l.goal}`) : `from ${l.bpm}`)));
       })));
   }
   redraw();
   return {
     el: h('div', { class: 'today' }, top, sw && h('div', { class: 'plate selector' }, sw.el, levels && h('div', { class: 'plate-speeds levels', role: 'group', 'aria-label': 'Level' }, levels)), neck, path), redraw,
-    get hints() { return inst === 'bass' ? HINTS.todayBass : HINTS.today.filter((t) => t !== app.course.say && t !== (app.course.level === 'advanced' ? 'harder' : 'basics')); },
+    get hints() { return (inst === 'bass' ? HINTS.todayBass : HINTS.today).filter((t) => t !== app.course.say && t !== (app.course.level === 'advanced' ? 'harder' : 'basics')); },
     context: () => { const s = app.session(); return { screen: 'today', instrument: inst, todays_blocks: s.blocks.map((b) => b.title), blocks_done: s.index }; },
   };
 }
@@ -54,6 +54,6 @@ export function planFor(app) {
   const hard = course.level === 'advanced';
   // The planner starts everyone at song level one, so the hard songs, four and five, are handed over as one and two.
   const songs = SONGS.filter((s) => (inst === 'bass' || s.ways.includes(course.way)) && (hard ? s.level >= 4 : s.level <= 3)).map((s) => ({ id: songRef(s, course).replace(/^s-/, ''), title: s.title, level: hard ? s.level - 3 : s.level }));
-  const others = coursesFor(inst).filter((c) => c.id !== course.id).flatMap((c) => courseAt(c, course.level).lessons);
-  return planSession({ course: course.lessons, others, progress: app.store.data.progress[inst], songs, now: Date.now(), minutes: inst === 'bass' ? 2 : hard ? 5 : 3 });
+  const others = coursesFor(inst).filter((c) => c.id !== course.id).map((c) => courseAt(c, course.level));
+  return planSession({ course: course.lessons, others: others.flatMap((c) => c.lessons), licks: others.find((c) => c.unit === 'licks')?.lessons, progress: app.store.data.progress[inst], songs, now: Date.now(), minutes: inst === 'bass' ? 2 : hard ? 5 : 3 });
 }
