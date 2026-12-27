@@ -70,6 +70,7 @@ export const CHORD_TYPES = {
   6: ['1', '3', '5', '6'],
   m6: ['1', 'b3', '5', '6'],
   9: ['1', '3', '5', 'b7', '9'],
+  13: ['1', '3', '5', 'b7', '13'],
   add9: ['1', '3', '5', '9'],
   sus2: ['1', '2', '5'],
   sus4: ['1', '4', '5'],
@@ -99,7 +100,7 @@ export function parseChord(name) {
 }
 
 const QUALITY_WORDS = {
-  '': 'major', m: 'minor', 7: 'seven', maj7: 'major seven', m7: 'minor seven', 6: 'six', m6: 'minor six', 9: 'nine', add9: 'add nine',
+  '': 'major', m: 'minor', 7: 'seven', maj7: 'major seven', m7: 'minor seven', 6: 'six', m6: 'minor six', 9: 'nine', 13: 'thirteen', add9: 'add nine',
   sus2: 'sus two', sus4: 'sus four', '7sus4': 'seven sus four', dim: 'diminished', dim7: 'diminished seven', m7b5: 'half diminished', aug: 'augmented', 5: 'five',
 };
 export function chordInWords(name) {

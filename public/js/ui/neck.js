@@ -77,7 +77,7 @@ const FINGER = { 1: 'index', 2: 'middle', 3: 'ring', 4: 'little' };
 const ORD = { 1: 'first', 2: 'second', 3: 'third', 4: 'fourth', 5: 'fifth', 6: 'sixth' };
 export function describeShape(name, frets, fingers) {
   const parts = [];
-  for (let i = frets.length - 1; i >= 0; i--) if (frets[i] > 0) parts.push(`${fingers?.[i] ? FINGER[fingers[i]] + ' finger' : 'a finger'} on fret ${frets[i]} of the ${ORD[i + 1]} string`);
+  for (let i = frets.length - 1; i >= 0; i--) if (frets[i] > 0) parts.push(`${fingers?.[i] === 'T' ? 'thumb over the top' : fingers?.[i] ? FINGER[fingers[i]] + ' finger' : 'a finger'} on fret ${frets[i]} of the ${ORD[i + 1]} string`);
   const mute = frets.map((f, i) => (f === null ? ORD[i + 1] : null)).filter(Boolean).reverse();
   return `${name}: ${parts.join(', ') || 'all strings open'}${mute.length ? `. Skip the ${mute.join(' and ')} string${mute.length > 1 ? 's' : ''}` : ''}.`;
 }

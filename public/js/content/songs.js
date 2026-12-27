@@ -1,12 +1,14 @@
 // Built-in tunes. The traditional melodies are public domain and were checked note for note against published
 // transcriptions (see docs/RESEARCH.md). The picking, strumming and bass arrangements are generated here.
-import { arrangeMelody, bassLine, pickProgression } from '../music/score.js';
+import { arrangeMelody, bassLine, makeScore, pickProgression } from '../music/score.js';
 import { strumProgression } from '../music/strum.js';
+import * as ENTERTAINER from './entertainer.js';
 
-const N = { C3: 48, D3: 50, E3: 52, F3: 53, G3: 55, A3: 57, B3: 59, C4: 60, D4: 62, E4: 64, F4: 65, G4: 67 };
+const NATURAL = { C: 0, D: 2, E: 4, F: 5, G: 7, A: 9, B: 11 };
+/** "F#3:.5" is F sharp below middle C for half a beat; "r:1" is a rest, "t" a third of a beat. */
 const line = (str) => str.trim().split(/\s+/).map((tok) => {
-  const [n, d] = tok.split(':');
-  return [n === 'r' ? null : N[n], Number(d)];
+  const [, letter, sharp, octave, d] = /^(?:([A-G])(#?)(\d)|r):([\d.]+|t)$/.exec(tok);
+  return [letter ? NATURAL[letter] + (sharp ? 1 : 0) + 12 * (Number(octave) + 1) : null, d === 't' ? 1 / 3 : Number(d)];
 });
 
 const defs = [
@@ -46,6 +48,65 @@ const defs = [
     melody: `A3:.5 B3:.5 B3:.5 B3:.5 A3:.5 G3:.5 E3:.5 G3:.5  A3:.5 B3:.5 A3:.5 G3:.5 E3:1 G3:1  A3:.5 B3:.5 D4:.5 B3:.5 A3:.5 G3:.5 E3:.5 C3:.5  D3:.5 E3:.5 G3:.5 A3:.5 G3:1 G3:.5 G3:.5
       A3:.5 B3:.5 B3:.5 B3:.5 A3:.5 B3:.5 B3:.5 B3:.5  A3:.5 B3:.5 A3:.5 G3:.5 E3:1 G3:1  A3:.5 B3:.5 D4:.5 E4:.5 D4:.5 B3:.5 A3:.5 G3:.5  D3:.5 E3:.5 G3:.5 A3:.5 G3:2`,
   },
+  {
+    id: 'soldiers-joy', title: 'Soldier’s Joy', key: 'D', bpm: 220, level: 4, credit: 'Traditional fiddle tune', low: true,
+    note: 'Both halves, sixteen bars. The first half is broken chords, the second runs up to the fifth fret.',
+    chords: ['D', ['D', 'G'], 'D', ['E7', 'A7'], 'D', ['D', 'G'], ['D', 'A7'], 'D', 'D', 'A7', 'D', ['E7', 'A7'], 'D', ['Em', 'A7'], ['D', 'A7'], 'D'],
+    melody: `A3:.5 F#3:.5 D3:.5 F#3:.5 A3:.5 F#3:.5 D3:.5 F#3:.5  A3:1 D4:1 D4:1 C#4:.5 B3:.5  A3:.5 F#3:.5 D3:.5 F#3:.5 A3:.5 F#3:.5 D3:.5 F#3:.5  G3:1 E3:1 E3:1 F#3:.5 G3:.5
+      A3:.5 F#3:.5 D3:.5 F#3:.5 A3:.5 F#3:.5 D3:.5 F#3:.5  A3:1 D4:1 D4:1 E4:.5 G4:.5  F#4:.5 A4:.5 F#4:.5 D4:.5 E4:.5 G4:.5 E4:.5 C#4:.5  E4:1 D4:1 D4:1 D4:.5 E4:.5
+      F#4:1 F#4:.5 D4:.5 F#4:.5 A4:.5 G4:.5 F#4:.5  E4:1 E4:.5 C#4:.5 E4:.5 G4:.5 F#4:.5 E4:.5  F#4:1 F#4:.5 D4:.5 F#4:.5 A4:.5 G4:.5 F#4:.5  E4:.5 D4:.5 C#4:.5 B3:.5 A3:1 D4:.5 E4:.5
+      F#4:.5 D4:.5 A3:.5 D4:.5 F#4:.5 A4:.5 G4:.5 F#4:.5  E4:.5 C#4:.5 A3:.5 C#4:.5 E4:.5 G4:.5 F#4:.5 E4:.5  F#4:.5 A4:.5 F#4:.5 D4:.5 E4:.5 G4:.5 E4:.5 C#4:.5  E4:1 D4:1 D4:1 F#3:.5 G3:.5`,
+  },
+  {
+    id: 'red-haired-boy', title: 'Red Haired Boy', key: 'A', bpm: 216, level: 4, credit: 'Traditional fiddle tune', low: true,
+    note: 'A mixolydian: C sharp but G natural. Played here in open A with no capo.',
+    chords: ['A', ['A', 'D'], 'A', 'G', 'A', ['A', 'D'], 'A', ['E', 'A'], 'G', ['G', 'D'], 'A', 'G', 'A', ['A', 'D'], 'A', ['E', 'A']],
+    melody: `E3:.5 A3:.5 A3:.5 G3:.5 A3:.5 B3:.5 C#4:.5 D4:.5  E4:.5 F#4:.5 E4:.5 C#4:.5 D4:1 C#4:.5 D4:.5  E4:.5 A3:.5 A3:.5 A3:.5 A3:.5 B3:.5 C#4:.5 A3:.5  B3:.5 G3:.5 E3:.5 F#3:.5 G3:1 F#3:.5 G3:.5
+      E3:.5 A3:.5 A3:.5 G3:.5 A3:.5 B3:.5 C#4:.5 D4:.5  E4:.5 F#4:.5 E4:.5 C#4:.5 D4:1 C#4:.5 D4:.5  E4:.5 A4:.5 A4:.5 A4:.5 A4:.5 F#4:.5 E4:.5 D4:.5  C#4:.5 A3:.5 B3:.5 G3:.5 A3:2
+      G4:1 G4:.5 A4:.5 G4:.5 F#4:.5 E4:.5 F#4:.5  G4:.5 F#4:.5 E4:.5 C#4:.5 D4:1 C#4:.5 D4:.5  E4:.5 A3:.5 A3:.5 A3:.5 A3:.5 B3:.5 C#4:.5 A3:.5  B3:.5 G3:.5 E3:.5 F#3:.5 G3:1 F#3:.5 G3:.5
+      E3:.5 A3:.5 A3:.5 G3:.5 A3:.5 B3:.5 C#4:.5 D4:.5  E4:.5 F#4:.5 E4:.5 C#4:.5 D4:1 C#4:.5 D4:.5  E4:.5 A4:.5 A4:.5 A4:.5 A4:.5 F#4:.5 E4:.5 D4:.5  C#4:.5 A3:.5 B3:.5 G3:.5 A3:2`,
+  },
+  {
+    id: 'arkansas', title: 'Arkansas Traveler', key: 'D', bpm: 220, level: 5, credit: 'Traditional fiddle tune', low: true,
+    note: 'The low part drops to the open fifth string. The high part runs up to the fifth fret and barely stops for breath.',
+    chords: [['D', 'G'], 'D', 'A', 'A', ['D', 'G'], 'D', ['D', 'G'], ['A', 'D'], ['D', 'G'], ['D', 'G'], ['D', 'A'], ['D', 'A'], ['D', 'G'], ['D', 'A'], ['D', 'G'], ['A', 'D']],
+    melody: `D3:.5 F#3:.5 E3:.5 D3:.5 B2:1 B2:1  A2:1 A2:1 D3:2  E3:1 E3:1 F#3:1 F#3:1  E3:.5 F#3:.5 E3:.5 D3:.5 B2:1 A2:1
+      D3:.5 F#3:.5 E3:.5 D3:.5 B2:1 B2:1  A2:1 A2:1 D3:1 B3:.5 C#4:.5  D4:.5 C#4:.5 D4:.5 A3:.5 B3:.5 D4:.5 A3:.5 G3:.5  F#3:.5 D3:.5 E3:.5 F#3:.5 D3:1 F#4:.5 G4:.5
+      A4:.5 G4:.5 F#4:.5 A4:.5 G4:.5 F#4:.5 E4:.5 G4:.5  F#4:.5 E4:.5 D4:.5 F#4:.5 E4:.5 D4:.5 C#4:.5 E4:.5  D4:.5 C#4:.5 D4:.5 F#4:.5 E4:.5 D4:.5 E4:.5 G4:.5  F#4:.5 E4:.5 D4:.5 F#4:.5 E4:1 F#4:.5 G4:.5
+      A4:.5 G4:.5 F#4:.5 A4:.5 G4:.5 F#4:.5 E4:.5 G4:.5  F#4:.5 E4:.5 D4:.5 F#4:.5 E4:.5 D4:.5 C#4:.5 E4:.5  D4:.5 C#4:.5 D4:.5 A3:.5 B3:.5 D4:.5 A3:.5 G3:.5  F#3:.5 D3:.5 E3:.5 F#3:.5 D3:2`,
+  },
+  {
+    id: 'devils-dream', title: 'Devil’s Dream', key: 'G', bpm: 232, level: 5, credit: 'Traditional fiddle tune', low: true,
+    note: 'Almost no long notes and a string crossing on nearly every stroke. Fiddlers play it in A, so use a capo at the second fret to join in.',
+    chords: ['G', 'G', 'Am', 'Am', 'G', 'G', ['C', 'D'], ['D', 'G'], 'G', 'G', 'Am', 'Am', 'G', 'G', ['C', 'D'], ['D', 'G']],
+    melody: `D4:.5 G4:.5 F#4:.5 G4:.5 D4:.5 G4:.5 F#4:.5 G4:.5  D4:.5 G4:.5 F#4:.5 G4:.5 E4:.5 D4:.5 C4:.5 B3:.5  C4:.5 E4:.5 A3:.5 E4:.5 C4:.5 E4:.5 A3:.5 E4:.5  C4:.5 E4:.5 A3:.5 E4:.5 F#4:.5 E4:.5 D4:.5 C4:.5
+      D4:.5 G4:.5 F#4:.5 G4:.5 D4:.5 G4:.5 F#4:.5 G4:.5  D4:.5 G4:.5 F#4:.5 G4:.5 E4:.5 D4:.5 C4:.5 B3:.5  C4:.5 E4:.5 D4:.5 C4:.5 B3:.5 G3:.5 A3:.5 F#3:.5  D3:1 G3:1 G3:1 D4:1
+      B3:.5 D4:.5 G3:.5 D4:.5 B3:.5 D4:.5 G3:.5 D4:.5  B3:.5 D4:.5 G3:.5 D4:.5 E4:.5 D4:.5 C4:.5 B3:.5  C4:.5 E4:.5 A3:.5 E4:.5 C4:.5 E4:.5 A3:.5 E4:.5  C4:.5 E4:.5 A3:.5 E4:.5 G4:.5 E4:.5 D4:.5 C4:.5
+      B3:.5 D4:.5 G3:.5 D4:.5 B3:.5 D4:.5 G3:.5 D4:.5  B3:.5 D4:.5 G3:.5 D4:.5 E4:.5 D4:.5 C4:.5 B3:.5  C4:.5 E4:.5 D4:.5 C4:.5 B3:.5 G3:.5 A3:.5 F#3:.5  D3:1 G3:1 G3:1 D4:1`,
+  },
+  {
+    id: 'fishers', title: 'Fisher’s Hornpipe', key: 'D', bpm: 208, level: 5, credit: 'Traditional fiddle tune', low: true,
+    note: 'Wide leaps, two triplets and a turn in sixteenths. Slow it down for bar eight, then put it back.',
+    chords: [['D', 'G'], ['D', 'G'], ['D', 'G'], ['D', 'A'], ['D', 'G'], ['D', 'G'], 'D', 'D', 'A', 'D', 'A', 'A', 'G', 'D', ['G', 'A'], 'D'],
+    melody: `D4:.5 A3:.5 F#3:.5 D3:.5 G3:.5 B3:.5 A3:.5 G3:.5  F#3:.5 D3:.5 F#3:.5 D3:.5 G3:.5 B3:.5 A3:.5 G3:.5  F#3:.5 D3:.5 F#3:.5 D3:.5 G3:.5 B3:.5 A3:.5 G3:.5  F#3:.5 D3:.5 F#3:.5 D3:.5 E3:1 A3:t B3:t C#4:t
+      D4:.5 A3:.5 F#3:.5 D3:.5 G3:.5 B3:.5 A3:.5 G3:.5  F#3:.5 D3:.5 F#3:.5 D3:.5 G3:.5 B3:.5 A3:.5 G3:.5  F#3:.5 G3:.5 A3:.5 B3:.5 C#4:.5 D4:.5 E4:.5 C#4:.5  D4:1 D4:.25 E4:.25 D4:.25 C#4:.25 D4:1 C#4:.5 D4:.5
+      E4:.5 C#4:.5 A3:.5 C#4:.5 E4:.5 F#4:.5 G4:.5 E4:.5  F#4:.5 D4:.5 A3:.5 D4:.5 F#4:.5 G4:.5 A4:.5 F#4:.5  E4:.5 C#4:.5 A3:.5 C#4:.5 E4:.5 F#4:.5 G4:.5 F#4:.5  E4:.5 D4:.5 C#4:.5 B3:.5 A3:1 A3:1
+      B3:.5 G3:.5 D3:.5 G3:.5 B3:.5 C#4:.5 D4:.5 B3:.5  A3:.5 F#3:.5 D3:.5 F#3:.5 A3:1 G3:.5 A3:.5  B3:.5 D4:.5 C#4:.5 B3:.5 A3:.5 G3:.5 F#3:.5 E3:.5  D3:1 D4:1 D3:1 A3:t B3:t C#4:t`,
+  },
+  {
+    id: 'billy', title: 'Billy in the Lowground', key: 'C', bpm: 224, level: 5, credit: 'Traditional fiddle tune', low: true,
+    note: 'From the lowest G on the guitar to the seventh fret of the first string. The second half pushes against the beat.',
+    chords: ['C', 'C', 'Am', 'Am', 'C', 'C', 'Am', ['G', 'C'], 'C', 'C', 'Am', 'Am', 'C', 'C', 'Am', ['G', 'C']],
+    melody: `G2:.5 A2:.5 C3:.5 D3:.5 E3:.5 G3:.5 A3:.5 B3:.5  C4:.5 B3:.5 C4:.5 D4:.5 C4:.5 A3:.5 G3:.5 C4:.5  A3:.5 B3:.5 A3:.5 G3:.5 E3:.5 G3:.5 A3:.5 B3:.5  C4:.5 A3:.5 G3:.5 E3:.5 D3:.5 C3:.5 C3:.5 A2:.5
+      G2:.5 A2:.5 C3:.5 D3:.5 E3:.5 G3:.5 A3:.5 B3:.5  C4:.5 B3:.5 C4:.5 D4:.5 C4:.5 A3:.5 G3:.5 B3:.5  A3:.5 B3:.5 A3:.5 G3:.5 E3:.5 G3:.5 A3:.5 B3:.5  C4:.5 A3:.5 G3:.5 E3:.5 D3:.5 C3:.5 C3:1
+      E4:.5 G4:1 E4:.5 G4:1 E4:.5 G4:.5  A4:.5 F4:.5 E4:.5 D4:.5 C4:.5 A3:.5 G3:1  E4:.5 A4:1 G4:.5 A4:1 E4:.5 G4:.5  A4:.5 G4:.5 A4:.5 B4:.5 A4:.5 G4:.5 E4:1
+      E4:.5 G4:1 E4:.5 G4:1 E4:.5 G4:.5  A4:.5 G4:.5 E4:.5 D4:.5 C4:.5 A3:.5 G3:.5 B3:.5  A3:.5 B3:.5 A3:.5 G3:.5 E3:.5 G3:.5 A3:.5 B3:.5  C4:.5 A3:.5 G3:.5 E3:.5 D3:.5 C3:.5 C3:1`,
+  },
+  {
+    id: 'entertainer', title: 'The Entertainer', key: 'C', bpm: 160, level: 5, credit: 'Scott Joplin, 1902', bars: ENTERTAINER.BARS,
+    note: 'The first strain, with Joplin’s melody over an alternating thumb. He asked for it "Not fast".',
+    chords: ENTERTAINER.CHORDS, melody: ENTERTAINER.MELODY,
+  },
 ];
 
 const chartDefs = [
@@ -55,14 +116,14 @@ const chartDefs = [
 ];
 
 /** Each tune comes in up to three guitar versions. A tune that dips below the open third string leaves no room for a thumb. */
-const pickMelody = (d) => arrangeMelody({ melody: line(d.melody), chords: d.chords, title: d.title, bpm: d.bpm, beats: 4, thumb: false, strings: [1, 2, 3, 4, 5], hand: 'pick' });
+const pickMelody = (d) => arrangeMelody({ melody: line(d.melody), chords: d.chords, title: d.title, bpm: d.bpm, beats: 4, thumb: false, strings: [1, 2, 3, 4, 5, 6], hand: 'pick' });
 const strummed = (d) => strumProgression(d.chords, { pattern: d.strum ?? 'boomer', title: d.title, bpm: d.bpm });
 export const CHARTS = Object.fromEntries(defs.map((d) => [d.id, d.chords]));
 
 export const SONGS = [
   ...defs.map((d) => ({
     ...d,
-    guitar: d.low ? pickMelody(d) : arrangeMelody({ melody: line(d.melody), chords: d.chords, title: d.title, bpm: d.bpm, beats: 4 }),
+    guitar: d.low ? pickMelody(d) : d.bars ? makeScore({ bars: d.bars, title: d.title, bpm: d.bpm }) : arrangeMelody({ melody: line(d.melody), chords: d.chords, title: d.title, bpm: d.bpm, beats: 4 }),
     pick: pickMelody(d),
     strum: strummed(d),
     ways: [...(d.low ? [] : ['fingers']), 'strum', 'pick'],

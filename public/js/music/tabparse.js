@@ -100,17 +100,18 @@ function quantise(hits, from, to, beats) {
   const cols = [...new Set(hits.map((h) => h.c))].sort((a, b) => a - b);
   const width = to - from;
   let best = null;
-  for (const per of [2, 4, 3]) {
+  for (const per of [2, 4, 3, 6, 12]) {
     const slots = per * beats;
     for (const lead of [0, 1, 2]) {
       if (cols[0] - from < lead) continue;
       const step = (width - lead) / slots;
-      if (step < 0.9) continue;
+      if (step < (per > 4 ? 2 : 0.9)) continue;
       const placed = cols.map((c) => (c - from - lead) / step);
       const err = placed.reduce((a, p) => a + Math.abs(p - Math.round(p)), 0) / cols.length;
+      if (per > 4 && err > 0.02) continue; // eighths mixed with triplets: only believed when every column agrees
       const idx = placed.map((p) => Math.min(slots - 1, Math.round(p)));
       const collisions = idx.length - new Set(idx).size;
-      const cost = err + collisions * 0.5 + (per === 2 ? 0 : per === 4 ? 0.06 : 0.12);
+      const cost = err + collisions * 0.5 + ({ 2: 0, 4: 0.06, 3: 0.12, 6: 0.03, 12: 0.04 })[per];
       if (!best || cost < best.cost) best = { cost, per, at: new Map(cols.map((c, i) => [c, idx[i] / per])) };
     }
   }
@@ -144,16 +145,18 @@ export function extractChords(text) {
 /** Score back to ASCII tab, for copying out. */
 export function toAscii(score) {
   const names = score.inst === 'bass' ? ['G', 'D', 'A', 'E'] : ['e', 'B', 'G', 'D', 'A', 'E'];
-  const per = score.bars.some((b) => b.notes.some((n) => (n.t * 2) % 1 !== 0)) ? 4 : 2;
+  // Each bar gets the coarsest grid its notes fit on: halves, thirds, quarters, or a mix with triplets.
+  const grid = (b) => [2, 3, 4, 6, 12].find((per) => b.notes.every((n) => Math.abs(n.t * per - Math.round(n.t * per)) < 1e-6)) ?? 12;
   const cell = 2;
   const out = [];
   for (let i = 0; i < score.bars.length; i += 2) {
     const chunk = score.bars.slice(i, i + 2);
-    const width = score.beats * per * cell + 1;
-    out.push('   ' + chunk.map((b) => (b.chord ?? '').padEnd(width + 1)).join('').trimEnd());
+    const pers = chunk.map(grid);
+    const widths = pers.map((per) => score.beats * per * cell + 1);
+    out.push('   ' + chunk.map((b, k) => (b.chord ?? '').padEnd(widths[k] + 1)).join('').trimEnd());
     names.forEach((name, si) => {
-      const cells = chunk.map((b) => {
-        const row = Array(width).fill('-');
+      const cells = chunk.map((b, bi) => {
+        const per = pers[bi]; const row = Array(widths[bi]).fill('-');
         for (const n of b.notes) if (n.s === si + 1) {
           const at = Math.round(n.t * per) * cell + 1;
           const txt = n.tech === 'x' ? 'x' : String(n.f);

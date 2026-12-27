@@ -76,6 +76,14 @@ function score(notes, fingers, inst) {
   return { fingers: new Map(notes.map((n, i) => [n.s, { g: fingers[i], f: n.f }])), pos, cost, barre };
 }
 
+function writtenShape(notes) {
+  const fingers = notes.filter((n) => n.l !== 'T');
+  const low = fingers.length ? Math.min(...fingers.map((n) => n.f - (n.l - 1))) : notes[0].f;
+  const reach = fingers.length ? Math.max(...fingers.map((n) => n.f)) - Math.min(...fingers.map((n) => n.f)) : 0;
+  const barre = notes.find((n) => notes.some((m) => m !== n && m.l === n.l && m.f === n.f));
+  return { fingers: new Map(notes.map((n) => [n.s, { g: n.l, f: n.f }])), pos: Math.max(1, low), cost: Math.max(0, reach - 2) * 1.8 + (barre ? 1.6 : 0), barre: barre?.f ?? 0 };
+}
+
 /** Effort of moving the hand from one shape to the next. */
 export function moveCost(a, b, throughOpen = false) {
   if (!a) return 0;
@@ -130,7 +138,9 @@ export function frames(score) {
 export function fingerScore(score) {
   const fs = frames(score).map((fr) => {
     const notes = [...fr.notes.values()];
-    let shapes = handShapes(notes, score.inst).slice(0, 24);
+    // Where the arrangement spells out every finger, thumb included, that is the shape.
+    const written = notes.filter((n) => n.f > 0);
+    let shapes = written.length && written.every((n) => n.l) ? [writtenShape(written)] : handShapes(notes, score.inst).slice(0, 24);
     // Someone picking a line is not holding the chord, so its fingering is no guide.
     const holds = score.hand !== 'pick' && score.hand !== 'hybrid';
     const hint = holds && fr.hint && score.inst === 'guitar' && parseChord(fr.hint) ? fr.shape ?? chordShape(fr.hint) : null;
@@ -306,7 +316,7 @@ export function refret(score, { maxFret = 12 } = {}) {
       let best = null;
       for (const p of prev) {
         // A hammer, pull or slide only exists on one string, going the way it was written.
-        const broken = e.notes.some((n, k) => isSlur(n) && !p.c.some((q) => q.s === st.c[k].s && Math.sign(st.c[k].f - q.f) === (n.tech === 'h' || n.tech === '/' ? 1 : -1)));
+        const broken = e.notes.some((n, k) => isSlur(n) && !p.c.some((q) => q.s === st.c[k].s && Math.sign(st.c[k].f - q.f) === (n.tech === 'r' ? 0 : n.tech === 'h' || n.tech === '/' ? 1 : -1)));
         const total = p.total + st.cost + (broken ? 1000 : 0) + (p.hand && st.sh ? moveCost(p.hand, st.sh) : 0);
         if (!best || total < best.total) best = { total, p };
       }
@@ -335,7 +345,7 @@ export function refret(score, { maxFret = 12 } = {}) {
   return after < before - 0.05 ? { score: next, before, after, moved } : null;
 }
 
-const FINGER_WORD = { 1: 'index', 2: 'middle', 3: 'ring', 4: 'little' };
+const FINGER_WORD = { T: 'thumb', 1: 'index', 2: 'middle', 3: 'ring', 4: 'little' };
 /** Plain-language summary of what the engine found, for the coach line and for speech. */
 export function explain(annotated) {
   const { hardest, impossible, stretch } = annotated.report;

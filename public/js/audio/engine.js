@@ -54,7 +54,7 @@ export class Engine {
     src.buffer = this.note(midi, inst, tech);
     const g = ctx.createGain();
     // Hammer-ons and pull-offs have no pick attack.
-    const soft = tech === 'h' || tech === 'p' || tech === '/' || tech === '\\';
+    const soft = tech === 'h' || tech === 'p' || tech === '/' || tech === '\\' || tech === 'r';
     g.gain.setValueAtTime(soft ? 0.0001 : gain, at);
     if (soft) g.gain.exponentialRampToValueAtTime(gain * 0.75, at + 0.018);
     // Bends and slides move the pitch of a string that is already ringing.
@@ -86,6 +86,8 @@ export class Engine {
 }
 
 const AHEAD = 0.14;
+/** Fast enough for a bluegrass breakdown counted in quarter notes. */
+export const MAX_BPM = 280;
 /** Plays a score with its band. Beats are positions in the score; the loop wraps them. */
 export class Player {
   constructor(engine) {
@@ -121,7 +123,7 @@ export class Player {
     if (was) this.play();
   }
   setBpm(bpm) {
-    this.bpm = Math.min(240, Math.max(30, Math.round(bpm)));
+    this.bpm = Math.min(MAX_BPM, Math.max(30, Math.round(bpm)));
     this.emit('tempo');
   }
   seek(beat) {
@@ -201,7 +203,7 @@ export class Player {
       // A strum is many strings, so each one is quieter. Picked lines stop when the written note does; chords ring on.
       const line = score.hand === 'pick' || score.hand === 'hybrid';
       const base = score.inst === 'bass' ? 0.8 : n.sweep ? 0.5 * Math.sqrt(2 / n.sweep) : thumb && !line ? 0.46 : n.voice === 'melody' || line ? 0.62 : 0.5;
-      e.pluck(noteMidi(score, n), when(n.at) + (n.lag ?? 0), { gain: base * (n.acc ? 1.35 : 1), inst: score.inst, tech: n.tech, voice: 'me' + n.s, by: n.by ?? 0, from: n.from ?? 0, hold: score.inst === 'bass' ? n.d * spb * 0.92 : line ? n.d * spb : null });
+      e.pluck(noteMidi(score, n), when(n.at) + (n.lag ?? 0), { gain: base * (n.acc ? 1.35 : 1), inst: score.inst, tech: n.tech, voice: 'me' + n.s, by: n.by ?? 0, from: n.from ?? 0, hold: score.inst === 'bass' ? n.d * spb * 0.92 : line || n.cut ? n.d * spb : null });
     }
   }
   /** Where the ear is right now. counting is how many beats remain before the music starts, or 0. */

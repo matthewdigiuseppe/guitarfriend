@@ -2,15 +2,16 @@
 // score = { id, title, inst, tuning, beats, bpm, bars: [{ chord, notes: [{ t, d, s, f, r?, l?, tech? }] }] }
 //   t: beat inside the bar, d: length in beats, s: string (1 = thinnest), f: fret
 //   r: picking finger p i m a, or pick direction d u; l: fretting finger 1-4
-//   tech: h p / \ x 'mute', or b for a bend with by = semitones; acc: lean on this one
+//   tech: h p / \ x 'mute', b for a bend with by = semitones, r for letting that bend back down, o for a harmonic
+//   touched twelve frets above f; acc: lean on this one; cut: stop the string when d is up
 // score.hand: how the right hand works: 'fingers' (default), 'pick', 'strum' or 'hybrid' (pick plus fingers)
-// bar.miss: strokes the hand makes without touching the strings; score.swing: off-beats land late
+// bar.shapes: every grip in a bar that changes chord more than once; bar.miss: strokes the hand makes without touching the strings; score.swing: off-beats land late
 import { TUNINGS, pitchAt } from './theory.js';
 import { chordShape, thumbStrings } from './shapes.js';
 
 export function makeScore(o) {
   const inst = o.inst ?? 'guitar';
-  return { beats: 4, bpm: 80, tuning: TUNINGS[inst], ...o, inst, bars: o.bars.map((b) => ({ ...(b.miss ? { miss: b.miss } : {}), ...(b.shape ? { shape: b.shape } : {}), chord: b.chord ?? null, notes: [...b.notes].sort((x, y) => x.t - y.t || y.s - x.s) })) };
+  return { beats: 4, bpm: 80, tuning: TUNINGS[inst], ...o, inst, bars: o.bars.map((b) => ({ ...(b.miss ? { miss: b.miss } : {}), ...(b.shape ? { shape: b.shape } : {}), ...(b.shapes ? { shapes: b.shapes } : {}), chord: b.chord ?? null, notes: [...b.notes].sort((x, y) => x.t - y.t || y.s - x.s) })) };
 }
 
 export const PATTERNS = {
@@ -141,14 +142,15 @@ export function bassLine(chords, { beats = 4, bpm = 80, style = 'two', ...rest }
 }
 
 export const scoreBeats = (score) => score.bars.length * score.beats;
-export const noteMidi = (score, n) => pitchAt(score.tuning, n.s, n.f);
+/** A harmonic touched twelve frets up sounds an octave above the fretted note. */
+export const noteMidi = (score, n) => pitchAt(score.tuning, n.s, n.f) + (n.tech === 'o' ? 12 : 0);
 export function flatNotes(score) {
   return score.bars.flatMap((b, i) => b.notes.map((n) => ({ ...n, bar: i, at: i * score.beats + n.t, ref: n })));
 }
-const SLUR = new Set(['h', 'p', '/', '\\']);
+const SLUR = new Set(['h', 'p', '/', '\\', 'r']);
 export const isSlur = (n) => SLUR.has(n.tech);
 /** What is written over a note, in words rather than symbols a beginner has to look up. */
-export const techWord = (n) => ({ h: 'hammer', p: 'pull', '/': 'slide', '\\': 'slide', b: `bend ${n.by}` })[n.tech] ?? (n.acc ? '>' : null);
+export const techWord = (n) => ({ h: 'hammer', p: 'pull', '/': 'slide', '\\': 'slide', b: `bend ${n.by}`, r: 'release', o: 'harm' })[n.tech] ?? (n.acc ? '>' : null);
 /** Strokes are drawn as arrows pointing the way the hand moves: down is toward the floor. */
 export const isStroke = (r) => r === 'd' || r === 'u';
 /**
@@ -159,7 +161,7 @@ export function soundNotes(score) {
   const notes = flatNotes(score);
   const last = new Map();
   for (const n of notes) {
-    if (isSlur(n) && last.has(n.s)) { n.prev = last.get(n.s); if (n.tech === '/' || n.tech === '\\') n.from = n.prev.f - n.f; }
+    if (isSlur(n) && last.has(n.s)) { n.prev = last.get(n.s); if (n.tech === 'r') n.from = n.prev.by ?? 0; else if (n.tech === '/' || n.tech === '\\') n.from = n.prev.f - n.f; }
     last.set(n.s, n);
   }
   for (const n of notes) {

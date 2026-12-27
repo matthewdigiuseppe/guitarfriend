@@ -47,7 +47,7 @@ test('two-digit frets, hammer-ons, pull-offs and dead notes survive', () => {
 });
 
 test('writing tab out and reading it back loses nothing', () => {
-  const key = (score) => flatNotes(score).map((n) => `${n.at}:${n.s}:${n.f}`).sort().join(' ');
+  const key = (score) => flatNotes(score).map((n) => `${+n.at.toFixed(4)}:${n.s}:${n.f}`).sort().join(' ');
   for (const score of [pickProgression(['C', 'G', 'D', 'Am'], { pattern: 'busy' }), ...SONGS.map((s) => s.guitar), ...SONGS.map((s) => s.bass)]) {
     const back = parseTab(toAscii(score));
     assert.equal(back.inst, score.inst);

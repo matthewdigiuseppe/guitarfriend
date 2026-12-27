@@ -15,11 +15,27 @@ const MOVABLE = {
   A: { '': ['x02220', '012341'], m: ['x02210', '013421'], 7: ['x02020', '013141'], m7: ['x02010', '013121'] },
 };
 
+// Grips that start below their root, as offsets from the root's fret, thick string first. These are the swing and
+// country comping shapes: no doubled notes, and muted strings where the finger next door touches them.
+const X = null;
+const JAZZ = [
+  [6, '6', [0, X, -1, 1, 0, X], '201430'], [5, '6', [X, 0, 2, 2, 2, 2], '013333'],
+  [5, '9', [X, 0, -1, 0, 0, 0], '021333'],
+  [6, '13', [0, X, 0, 1, 2, X], '102340'],
+  [6, 'dim7', [0, X, -1, 0, -1, X], '201310'], [5, 'dim7', [X, 0, 1, -1, 1, X], '023140'],
+  [6, 'm6', [0, X, -1, 0, 0, X], '201330'],
+  [5, 'm7b5', [X, 0, 1, 0, 1, X], '013240'],
+  [6, 'maj7', [0, X, 1, 1, 0, X], '103420'], [5, 'maj7', [X, 0, 2, 1, 2, X], '013240'],
+];
+
+// A T is the left thumb, hooked over the top of the neck.
 const toShape = (name, frets, fingers) => {
   const f = [...frets].reverse().map((c) => (c === 'x' ? null : Number(c)));
-  const g = [...fingers].reverse().map(Number);
+  const g = [...fingers].reverse().map((c) => (c === 'T' ? c : Number(c)));
   return { name, frets: f, fingers: g };
 };
+/** A shape written out by hand: grip('E7', '12 x 12 13 x x', '2 . 3 4 . .'), thick string first. */
+export const grip = (name, frets, fingers) => toShape(name, frets.split(' '), fingers.split(' ').map((c) => (c === '.' ? '0' : c)));
 
 function movable(chord) {
   const out = [];
@@ -31,6 +47,15 @@ function movable(chord) {
     const s = toShape(chord.name, def[0], def[1]);
     s.frets = s.frets.map((f) => (f === null ? null : f + at));
     s.barre = at;
+    out.push(s);
+  }
+  for (const [string, quality, offs, fingers] of JAZZ) {
+    if (quality !== chord.quality) continue;
+    const low = Math.min(...offs.filter((o) => o !== null));
+    let at = mod(pitchClass(chord.root) - TUNINGS.guitar[string - 1], 12);
+    if (at + low < 1) at += 12;
+    const s = toShape(chord.name, offs.map((o) => (o === null ? 'x' : at + o)), [...fingers]);
+    s.barre = at + low;
     out.push(s);
   }
   return out.sort((a, b) => a.barre - b.barre);
@@ -116,7 +141,7 @@ export function thumbStrings(name) {
   const fifth = mod(pitchClass(chord.root) + 7, 12);
   const openIsFifth = (s) => fret(s) === null && pcAt(s, 0) === fifth;
   let walk;
-  if (root === 6) walk = [6, 4, 5, 4];
+  if (root === 6) walk = fret(5) !== null || openIsFifth(5) ? [6, 4, 5, 4] : [6, 4, 6, 4];
   else if (root === 5) walk = fret(6) !== null || openIsFifth(6) ? [5, 4, 6, 4] : [5, 4, 5, 4];
   else walk = fret(5) !== null || openIsFifth(5) ? [4, 3, 5, 3] : [4, 3, 4, 3];
   return walk.map((s) => ({ s, f: fret(s) ?? 0 }));
