@@ -4,7 +4,9 @@ import { parseChord, scaleNotes, pitchClass, KEYS, mod } from '../music/theory.j
 import { makeScore } from '../music/score.js';
 import { annotate } from '../music/fingering.js';
 import { parseCommand } from '../voice/commands.js';
-import { askPrompt, composePrompt } from './prompt.js';
+import { readTab } from '../music/tabparse.js';
+import { applyRhythm, joinLines, listBars, looksTorn, numberLines } from '../music/rhythm.js';
+import { QUESTIONS } from './prompt.js';
 
 const SAFE = new Set(['tempo', 'nudge', 'speed', 'loop', 'loopHard', 'parts', 'toggle', 'timing', 'easier', 'chord', 'scale', 'key', 'jam', 'open']);
 
@@ -13,7 +15,7 @@ export class Coach {
   async find() {
     if (globalThis.claude?.use) {
       const sample = await globalThis.claude.use('sample');
-      if (sample) this.provider = { name: 'hosted', run: (mode, body, signal) => sample.json(mode === 'ask' ? askPrompt(body) : composePrompt(body), { cache: false, signal }) };
+      if (sample) this.provider = { name: 'hosted', run: (mode, body, signal, onText) => { const q = QUESTIONS[mode]; return sample.json(q.prompt(body), { cache: false, signal, ...(q.tier === 'default' ? {} : { modelTier: q.tier }), ...(onText ? { onText: ({ text }) => onText(text) } : {}) }); } };
       return this.provider;
     }
     try {
@@ -30,6 +32,26 @@ export class Coach {
     return this.provider;
   }
   async ask(question, context, signal) { return checkAnswer(await this.provider.run('ask', { question, context }, signal)); }
+  /**
+   * A pasted tab with its rhythm worked out. The frets come from the paste and only the timing comes from Claude.
+   * step(what, done, of) reports progress: 'lines' while a torn tab is put together, then 'rhythm'.
+   */
+  async readTab(text, { title, bpm = null, hint = '' }, signal, step = () => {}) {
+    let tab = readTab(text); let source = text; let left = tab?.left ?? 0;
+    if ((!tab || left > tab.strings) && looksTorn(text)) {
+      step('lines');
+      try {
+        const joined = joinLines(text, await this.provider.run('lines', { text: numberLines(text) }, signal));
+        const better = readTab(joined.text);
+        if (better && (!tab || joined.left < left)) { tab = better; source = joined.text; left = joined.left; }
+      } catch (e) { if (!tab) throw e; } // the part that could be read is still worth timing
+    }
+    if (!tab) throw { code: 'unreadable' };
+    const bars = listBars(tab); const of = (bars.match(/^bar /gm) ?? []).length;
+    step('rhythm', 0, of);
+    const raw = await this.provider.run('rhythm', { text: source, title, hint, inst: tab.inst, bars }, signal, (t) => step('rhythm', (t.match(/"on"/g) ?? []).length, of));
+    return { ...applyRhythm(tab, raw, { title: title || 'Imported tab', bpm }), text: source, left };
+  }
   async compose(request, inst, level, signal, style = 'fingers') { return checkPiece(await this.provider.run('compose', { request, inst, level, style }, signal), inst, style); }
 }
 
@@ -84,6 +106,9 @@ export const coachProblem = (e) => ({
   sampling_disabled: 'Claude is not available on this account. Everything else still works.',
   rate_limited: 'Claude is busy or you have hit your usage limit. Try again in a few minutes.',
   invalid_json: 'The answer came back garbled. Ask again.',
+  mismatch: 'Claude’s timing did not match the notes in this tab, so it was thrown away. Try once more, or keep the rhythm from the spacing.',
+  unreadable: 'Neither the app nor Claude could line this tab up. Copy it again with its line breaks.',
+  prompt_too_large: 'That is too much tab for one go. Paste one section at a time.',
   unplayable: `The piece had a stretch no hand can make in bar ${e?.bar ?? '?'}, so it was thrown away. Ask again.`,
   refused: 'Claude would not answer that one. Try asking it another way.',
   session_expired: 'Sign in to Claude again, then ask once more.',

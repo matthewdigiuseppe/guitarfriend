@@ -6,12 +6,13 @@
 //   touched twelve frets above f; acc: lean on this one; cut: stop the string when d is up
 // score.hand: how the right hand works: 'fingers' (default), 'pick', 'strum' or 'hybrid' (pick plus fingers)
 // bar.shapes: every grip in a bar that changes chord more than once; bar.miss: strokes the hand makes without touching the strings; score.swing: off-beats land late
+// bar.part: a name for the section that starts here
 import { TUNINGS, pitchAt } from './theory.js';
 import { chordShape, thumbStrings } from './shapes.js';
 
 export function makeScore(o) {
   const inst = o.inst ?? 'guitar';
-  return { beats: 4, bpm: 80, tuning: TUNINGS[inst], ...o, inst, bars: o.bars.map((b) => ({ ...(b.miss ? { miss: b.miss } : {}), ...(b.shape ? { shape: b.shape } : {}), ...(b.shapes ? { shapes: b.shapes } : {}), chord: b.chord ?? null, notes: [...b.notes].sort((x, y) => x.t - y.t || y.s - x.s) })) };
+  return { beats: 4, bpm: 80, tuning: TUNINGS[inst], ...o, inst, bars: o.bars.map((b) => ({ ...(b.miss ? { miss: b.miss } : {}), ...(b.shape ? { shape: b.shape } : {}), ...(b.shapes ? { shapes: b.shapes } : {}), ...(b.part ? { part: b.part } : {}), chord: b.chord ?? null, notes: [...b.notes].sort((x, y) => x.t - y.t || y.s - x.s) })) };
 }
 
 export const PATTERNS = {

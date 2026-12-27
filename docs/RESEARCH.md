@@ -72,6 +72,17 @@ Tests check that every note belongs to the named scale unless marked as passing,
 
 Plain-text tab rarely carries rhythm. Imported timing is estimated from the spacing between numbers, so check it against a recording.
 
+Claude can work the rhythm out instead. I tested that on 20 short tabs whose real rhythm I knew, 710 notes and chords in all. Each was answered blind by a Claude agent that saw only the app's question. A note counted as right if it started on the right beat of the right bar.
+
+| Tabs | Claude | Spacing |
+| --- | --- | --- |
+| 11 it recognised | 96% | 61% |
+| 8 it did not | 87% | 44% |
+| 1 with a counting line above it | 64% | 53% |
+| All 20 | 92% | 55% |
+
+Three cautions. All but one of the tabs gave every note the same width, which is common and is the worst case for the spacing. The one with exact columns scored 100% both ways. Results on unknown pieces ran from 24% to 100%, and the 24% was worse than the spacing. The tab with the counting line lost its points because Claude added swing that nothing called for. The question now tells it not to, and a second try scored 100%.
+
 The tunes with melodies are out of copyright. Red River Valley was checked against the score on Wikipedia and Oh! Susanna against Wikibooks. The fiddle tunes follow transcriptions on The Session, moved from A down to G: [Boil Them Cabbage Down](https://thesession.org/tunes/7398) (setting 4), [Old Joe Clark](https://thesession.org/tunes/14474) (melody from setting 1, chords mostly from setting 2) and the low half of [Cripple Creek](https://thesession.org/tunes/23886). In Old Joe Clark, the F chord in the second half of bars 7 and 15 is my choice.
 
 The faster fiddle tunes also follow The Session: [Soldier's Joy](https://thesession.org/tunes/1356) (setting 13), [Red Haired Boy](https://thesession.org/tunes/566) (setting 1), [Arkansas Traveler](https://thesession.org/tunes/5583) (setting 5), [Devil's Dream](https://thesession.org/tunes/259) (setting 1), [Fisher's Hornpipe](https://thesession.org/tunes/872) (setting 9) and [Billy in the Lowground](https://thesession.org/tunes/5135) (setting 1). All are an octave lower than a fiddle, and Devil's Dream moves from A to G as well. Pickup notes are folded into the last bar so the tunes loop. The chords under them are my own choice, so check them against the version your friends play.

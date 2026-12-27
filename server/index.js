@@ -21,7 +21,7 @@ export const server = http.createServer(async (req, res) => {
     if (req.headers.origin && req.headers.origin.replace(/^https?:\/\//, '') !== req.headers.host) return json(res, 403, { code: 'origin' });
     if (!/^application\/json/.test(req.headers['content-type'] ?? '')) return json(res, 415, { code: 'type' });
     let size = 0; const parts = [];
-    for await (const c of req) { size += c.length; if (size > 32768) return json(res, 413, { code: 'prompt_too_large' }); parts.push(c); }
+    for await (const c of req) { size += c.length; if (size > 131072) return json(res, 413, { code: 'prompt_too_large' }); parts.push(c); }
     try { return json(res, 200, await answer(JSON.parse(Buffer.concat(parts).toString('utf8')))); }
     catch (e) { console.error('coach:', e.code ?? e.name, e.message ?? ''); return json(res, e.http ?? 502, { code: e.code ?? 'upstream_error' }); }
   }

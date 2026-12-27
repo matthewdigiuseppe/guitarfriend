@@ -1,3 +1,4 @@
+import { rhythmButton, showWhenFree, timedSong } from './rhythm.js';
 import { h, fill, calm } from '../ui/dom.js';
 import { Stage } from '../ui/stage.js';
 import { drawPage } from '../ui/page.js';
@@ -72,7 +73,7 @@ export function practiceView(app, item, block) {
   }
   function drawStrip() {
     let last = null;
-    fill(strip, score.bars.map((b, i) => { const c = b.chord !== last ? b.chord : null; last = b.chord; return h('button', { type: 'button', 'aria-label': `Bar ${i + 1}${b.chord ? ', ' + b.chord : ''}`, onclick: () => loopTap(i) }, h('b', {}, i + 1), h('span', {}, c ?? '')); }));
+    fill(strip, score.bars.map((b, i) => { const c = b.chord !== last ? b.chord : null; last = b.chord; return h('button', { type: 'button', 'aria-label': `Bar ${i + 1}${b.part ? ', ' + b.part : ''}${b.chord ? ', ' + b.chord : ''}`, onclick: () => loopTap(i) }, h('b', {}, i + 1, b.part && ` ${b.part}`), h('span', {}, c ?? '')); }));
   }
 
   // --- hand panel ---
@@ -130,6 +131,15 @@ export function practiceView(app, item, block) {
   const every = score.bars.flatMap((b) => b.notes);
   const slurs = ['h', 'p', 'b', 'r'].filter((t) => every.some((n) => n.tech === t));
   const signs = [reading, inst === 'guitar' && slurs.length > 0 && `Where notes sit close together, words shrink to letters: ${slurs.map((t) => ({ h: 'h is hammer', p: 'p is pull', b: 'b2 is a bend of two frets', r: 'r is release' })[t]).join(', ')}.`, every.some((n) => n.tech === 'o') && '“harm” is a harmonic: touch the string twelve frets above the one you are holding.', every.some((n) => n.tech === 'r') && '“release” lets the bend back down without picking again.', every.some((n) => n.l === 'T') && 'T is your left thumb, hooked over the top of the neck.', item.lick && 'On the neck, the pale dots without a number are the rest of the scale.'].filter(Boolean).join(' ');
+  // A pasted tab can go to Claude for its rhythm now, or again with a hint.
+  const pasted = item.song?.kind === 'tab' && item.song.text && app.coach.provider ? item.song : null;
+  const hint = h('input', { id: 'rhythm-hint', type: 'text', maxlength: 300, placeholder: 'It’s a slow shuffle, bar 1 is a pickup', autocomplete: 'off' });
+  const askSay = h('p', { class: 'report', role: 'status' });
+  const askBtn = pasted && rhythmButton(app, { id: 'rhythm-go', label: pasted.timed ? 'Ask Claude again' : 'Let Claude read the rhythm', say: askSay, ask: () => ({ text: pasted.text, title: pasted.title, hint: hint.value.trim() }), done: (got) => {
+    if (!store.songs.some((x) => x.id === pasted.id)) return;
+    showWhenFree(app, askBtn, store.addSong({ ...pasted, ...timedSong(got) }));
+  } });
+  const retime = pasted && h('div', { class: 'compose' }, h('h2', {}, pasted.timed ? 'Rhythm still wrong?' : 'Rhythm sounds wrong?'), h('p', {}, pasted.timed ? 'Say what Claude should know and it will work the rhythm out again. The notes stay as pasted.' : 'Claude can work it out from the tune, the title and the notes. The notes stay as pasted.'), h('label', { class: 'field' }, h('span', {}, 'What should Claude know?'), hint), askBtn, askSay);
   const words = h('div', { class: 'words' },
     item.why && h('p', { class: 'lead' }, item.why), item.note && h('p', { class: 'lead' }, item.note),
     item.warn && h('p', { class: 'warn' }, item.warn),
@@ -138,7 +148,7 @@ export function practiceView(app, item, block) {
       item.key && h('button', { type: 'button', class: 'quiet', id: 'see-scale', onclick: () => app.go('neck', { root: KEYS.find((k) => pitchClass(k) === pitchClass(item.key[0])), scale: item.key[1] }) }, `See ${item.key[0]} ${item.key[1]} on the neck`),
       h('button', { type: 'button', class: 'quiet', id: 'loop-hard', onclick: () => app.run({ type: 'loopHard' }) }, 'Loop the hard part'),
       !(item.built && inst === 'guitar') && h('button', { type: 'button', class: 'quiet', id: 'easier', onclick: () => app.run({ type: 'easier' }) }, 'Find easier positions'),
-      app.coach.provider && h('button', { type: 'button', class: 'quiet', id: 'ask-coach', onclick: () => app.openCoach() }, 'Ask the coach')));
+      app.coach.provider && h('button', { type: 'button', class: 'quiet', id: 'ask-coach', onclick: () => app.openCoach() }, 'Ask the coach')), retime);
 
   // --- view options ---
   const layoutT = choice({ id: 'layout', label: 'Tab', options: [['moving', 'Moving'], ['page', 'Still page']], value: layout, onchange: (v) => app.run({ type: 'layout', layout: v }) });
@@ -216,7 +226,7 @@ export function practiceView(app, item, block) {
   };
 
   return {
-    el, hints: ['play', 'slower', 'half speed', ...(item.keys?.length > 1 ? ['next key', 'play it in A'] : []), score.bars.length > 1 ? 'loop bar 2' : 'loop off', solo ? 'band off' : score.hand === 'strum' ? 'just the bass' : 'just the thumb', ...(item.ways ?? []).filter((w) => w.way !== item.way).map((w) => ({ fingers: 'fingerpick it', strum: 'strum it', pick: 'pick the melody' })[w.way]), 'clean', 'too easy', 'the hard part'],
+    el, hints: ['play', 'slower', 'half speed', ...(item.keys?.length > 1 ? ['next key', 'play it in A'] : []), score.bars.length > 1 ? 'loop bar 2' : 'loop off', solo ? 'band off' : score.hand === 'strum' ? 'just the bass' : 'just the thumb', ...(item.ways ?? []).filter((w) => w.way !== item.way).map((w) => ({ fingers: 'fingerpick it', strum: 'strum it', pick: 'pick the melody' })[w.way]).filter(Boolean), 'clean', 'too easy', 'the hard part'],
     context: () => ({ piece: item.title, instrument: inst, ...(item.lick ? { built_from_scale: item.key.join(' ') } : {}), technique: { strum: 'strumming with a pick', pick: 'single notes with a pick', hybrid: 'pick and fingers together' }[score.hand] ?? 'fingers', chords: score.bars.map((b) => b.chord), bars: score.bars.length, tempo_now: player.bpm, full_speed: item.goal, clean_runs_in_a_row: progress().streak, runs: progress().runs, bar_now: shownBar + 1, loop: player.looped ? player.loop.map((x) => x / score.beats) : null, why: item.why ?? item.note, fingering_note: tip }),
     enter() { drawStrip(); setLayout(layout); ui.tempo(); ui.loop(); drawPips(); drawHand(0); stage.start(); tick(); ro.observe(pageBox); },
     leave() { player.stop(); off(); cancelAnimationFrame(raf); stage.destroy(); ro.disconnect(); },

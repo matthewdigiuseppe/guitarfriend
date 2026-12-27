@@ -1,5 +1,7 @@
 // Turns an id into something the practice screen can play, with a band to match.
 // Song ids carry the way they are played: s-red-river is fingerpicked, s-red-river--strum is strummed.
+import { parseTab } from '../music/tabparse.js';
+import { rhythmWords } from '../music/rhythm.js';
 import { SONGS } from './songs.js';
 import { COURSES } from './lessons.js';
 import { inKey, inWords, keysOf } from './licks.js';
@@ -55,9 +57,14 @@ export function customItem(song, inst, asked = null) {
     return { id: way === own ? song.id : `${song.id}--${way === 'fingers' ? 'roll' : way}`, song, title: song.title, score: inst === 'bass' ? bass : guitar, band: [inst === 'bass' ? guitar : bass], goal: song.bpm, bpm: Math.max(40, Math.round(song.bpm * 0.7)), note: song.capo ? `Capo at fret ${song.capo}.` : null, warn: 'One bar per chord, guessed from the sheet. Check it against the recording.', built: true,
       ...(inst === 'guitar' ? { way, ways: ['fingers', 'strum'].map((w) => ({ way: w, name: WAYS[w], id: w === own ? song.id : `${song.id}--${w === 'fingers' ? 'roll' : w}` })) } : {}) };
   }
-  return { id: song.id, title: song.title, score: song.score, band: [], goal: song.bpm, bpm: Math.max(40, Math.round(song.bpm * 0.7)), note: song.note ?? (song.score.capo ? `Capo at fret ${song.score.capo}.` : null), warn: song.kind === 'tab' ? 'The rhythm is estimated from the spacing of the tab. Trust your ear over it.' : song.warn };
+  // Claude's rhythm and the spacing's can be compared: same notes, read twice.
+  const spaced = song.timed && asked === 'spaced' ? parseTab(song.text, { title: song.title, bpm: song.bpm }) : null;
+  const score = spaced ?? song.score; const way = spaced ? 'spaced' : 'claude';
+  return { id: spaced ? `${song.id}--spaced` : song.id, ...(song.kind === 'tab' ? { song } : {}), title: song.title, score, band: [], goal: song.bpm, bpm: Math.max(40, Math.round(song.bpm * 0.7)), note: song.note ?? (score.capo ? `Capo at fret ${score.capo}.` : null),
+    ...(song.timed ? { way, ways: [{ way: 'claude', name: 'Claude’s rhythm', id: song.id }, { way: 'spaced', name: 'Rhythm from the spacing', id: `${song.id}--spaced` }] } : {}),
+    warn: song.kind !== 'tab' ? song.warn : song.timed && !spaced ? rhythmWords(song.timed) : 'The rhythm is estimated from the spacing of the tab. Trust your ear over it.' };
 }
 export function findCustom(id, inst, songs) {
-  const m = /^(.+)--(strum|roll)$/.exec(id); const song = songs[m ? m[1] : id];
-  return song && !song.removed ? customItem(song, inst, m ? (m[2] === 'roll' ? 'fingers' : 'strum') : null) : null;
+  const m = /^(.+)--(strum|roll|spaced)$/.exec(id); const song = songs[m ? m[1] : id];
+  return song && !song.removed ? customItem(song, inst, m ? (m[2] === 'roll' ? 'fingers' : m[2]) : null) : null;
 }

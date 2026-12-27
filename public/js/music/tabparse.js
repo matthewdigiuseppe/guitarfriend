@@ -2,8 +2,9 @@
 import { TUNINGS, parseChord, pitchClass, mod } from './theory.js';
 import { makeScore } from './score.js';
 
-const TAB_LINE = /^\s*(?:[A-Ga-g][#b]?\s*)?[|:\]]?[-—–0-9hpbrstxXvV~/\\()<>^*=.|: ]{6,}$/;
-const isTabLine = (l) => TAB_LINE.test(l) && (l.match(/[-—–]/g) ?? []).length >= 4;
+const TAB_LINE = /^\s*(?:[A-Ga-g][#b]?\s*)?[|:\]]?[-—–0-9hpbrstxXvV~/\\()<>^*=.|: ]{4,}$/;
+// A bar with one note in it can be as short as "B|-1-|".
+const isTabLine = (l) => TAB_LINE.test(l) && (l.match(/[-—–]/g) ?? []).length >= 2;
 
 const CHORD_TOKEN = /^\(?[A-G][#b]?(?:maj|min|m|M|sus|add|dim|aug|[0-9]|\+|°|-)*(?:\([^)]*\))?(?:\/[A-G][#b]?)?\)?\*?$/;
 const cleanChord = (t) => parseChord(t.replace(/[()*]/g, ''))?.name ?? null;
@@ -15,15 +16,80 @@ export function detectKind(text) {
   return null;
 }
 
+/** The first line above the tab that reads like a title. */
+export function guessTitle(text) {
+  for (const l of text.split(/\r?\n/).map((x) => x.trim()).filter(Boolean)) {
+    if (tabbish(l) || isTabLine(l)) return '';
+    const name = l.replace(/^(?:song|title)\s*:\s*/i, '').replace(/\s*[-–—,(]*\s*(?:tabs?|tabbed|transcribed|arranged)\s*(?:by\b.*)?\)?$/i, '').trim();
+    if (/[a-z]{2}/i.test(name) && name.length <= 60 && !/https?:|www\.|capo|tuning|^\[|^(?:artist|album|tabbed|tab by|difficulty|key|tempo|bpm)\b/i.test(name) && !extractChords(l).length) return name;
+  }
+  return '';
+}
+
 export function parseCapo(text) {
   const m = /capo\s*(?:on\s*|at\s*|:|=)?\s*(?:the\s*)?(?:fret\s*)?(\d{1,2})/i.exec(text);
   return m ? Number(m[1]) : 0;
 }
 
 /** ASCII tab to score. Rhythm is read from the spacing, so it is an estimate and is flagged as one. */
-export function parseTab(text, { title = 'Imported tab', beats = 4, bpm = 80 } = {}) {
-  const lines = text.replace(/\t/g, '    ').split(/\r?\n/);
-  const blocks = [];
+export function parseTab(text, options = {}) {
+  const tab = readTab(text);
+  return tab && spacedScore(tab, options);
+}
+export function spacedScore(tab, { title = 'Imported tab', beats = 4, bpm = 80 } = {}) {
+  return makeScore({ title, inst: tab.inst, beats, bpm, bars: tab.cells.map((c) => ({ chord: c.chord, notes: quantise(c.hits, c.from, c.to, beats) })), tuning: tab.tuning, capo: tab.capo, rhythm: 'estimated', source: 'tab' });
+}
+
+const NAME = /^\s*(?:[A-Ga-g][#b]?\s*)?/;
+/** "| x2" and other remarks after the last bar line are not music. */
+const trim = (row) => {
+  const end = row.lastIndexOf('|');
+  return end > 0 && NAME_OR_BAR.test(row) && (row.slice(0, end).match(/[-—–]/g) ?? []).length >= 3 && !/-{2}/.test(row.slice(end)) && /[^-|\s]/.test(row.slice(end)) ? row.slice(0, end + 1) : row;
+};
+const NAME_OR_BAR = /^\s*(?:[A-Ga-g][#b]?\s*)?[|:\]-]/;
+/** A line somebody meant as tab, whether or not it can be lined up with its neighbours. */
+export const tabbish = (l) => (l.match(/[-—–]/g) ?? []).length >= 3 && /[|\d]/.test(l) && !/[a-z]{4,}/i.test(trim(l).replace(/^.*?[|]/, ''));
+
+/** Some phones copy a whole tab as one long line. Start a new one at every string name. */
+const unroll = (text) => (/[eE]\|-.*\|\s*[Bb]\|-/.test(text) ? text.replace(/\|\s*(?=[A-Ga-g][#b]?\|-)/g, '|\n') : text);
+
+/** A narrow window wraps every string onto two lines or more. When they all broke the same way, put them back. */
+const NAMED = /^\s*[A-Ga-g][#b]?\s*[|:\]-]/;
+const REST = /^[-—–0-9hpbrsxX~/\\()<>^*=.|: ]*[-—–|][-—–0-9hpbrsxX~/\\()<>^*=.|: ]*$/;
+function unwrap(lines) {
+  const out = [];
+  for (let i = 0; i < lines.length;) {
+    const groups = []; let j = i;
+    for (; j < lines.length; j++) {
+      if (NAMED.test(lines[j]) && isTabLine(lines[j])) groups.push([lines[j].trimEnd()]);
+      else if (groups.length && REST.test(lines[j])) groups.at(-1).push(lines[j].trim());
+      else break;
+    }
+    const wrapped = groups.length >= 4 && (groups.length % 6 === 0 || groups.length % 4 === 0) && groups[0].length > 1 && groups.every((g) => g.length === groups[0].length);
+    if (wrapped) out.push(...groups.map((g) => g.join(''))); else out.push(...lines.slice(i, Math.max(j, i + 1)));
+    i = Math.max(j, i + 1);
+  }
+  return out;
+}
+
+/** Rows with the same number of bar lines in slightly different places are pushed back into line. */
+function straighten(rows) {
+  const cut = rows.map((r) => r.trimEnd().split('|'));
+  if (cut[0].length < 2 || cut.some((c) => c.length !== cut[0].length)) return rows;
+  const wide = cut[0].map((_, i) => Math.max(...cut.map((c) => c[i].length)));
+  return cut.map((c) => c.map((x, i) => (i ? x.padEnd(wide[i], i === c.length - 1 && !x.trim() ? ' ' : '-') : x.padEnd(wide[0]))).join('|'));
+}
+
+/** Some strings named and some not: these are pieces of wrapped lines, and reading them as strings would put notes in the wrong place. */
+const torn = (rows) => rows.some((r) => NAMED.test(r)) && rows.filter((r) => !/^\s*(?:[A-Ga-g]|\|)/.test(r)).length > 1;
+
+/**
+ * What the tab says and nothing it does not: which frets, on which strings, in which column, bar by bar.
+ * left: lines that look like tab but could not be used.
+ */
+export function readTab(text) {
+  const lines = unwrap(unroll(text).replace(/\t/g, '    ').split(/\r?\n/).map(trim));
+  const blocks = []; const used = new Set();
   for (let i = 0; i < lines.length; i++) {
     if (!isTabLine(lines[i])) continue;
     let j = i;
@@ -31,19 +97,22 @@ export function parseTab(text, { title = 'Imported tab', beats = 4, bpm = 80 } =
     const count = j - i;
     if (count >= 4) {
       const size = count % 6 === 0 ? 6 : count % 4 === 0 ? 4 : count >= 6 ? 6 : 4;
-      for (let k = i; k + size <= j; k += size) blocks.push({ rows: lines.slice(k, k + size), above: k === i ? lines[i - 1] ?? '' : '' });
+      // Five lines that start at the thin E are a guitar tab with a string missing, not a bass.
+      if (size === 6 || !/^\s*[eB]/.test(lines[i])) for (let k = i; k + size <= j; k += size) { blocks.push({ at: k, rows: lines.slice(k, k + size), above: k === i ? lines[i - 1] ?? '' : '' }); }
     }
     i = j;
   }
   if (!blocks.length) return null;
-  const strings = blocks[0].rows.length;
+  // G D A E alone can be the lower half of a guitar tab with something written across it, so any six-string row settles it.
+  const strings = Math.max(...blocks.map((b) => b.rows.length));
   const inst = strings === 4 ? 'bass' : 'guitar';
-  const tuning = readTuning(blocks[0].rows, inst);
-  const bars = [];
+  const tuning = readTuning(blocks.find((b) => b.rows.length === strings).rows, inst);
+  const cells = [];
   for (const block of blocks) {
-    if (block.rows.length !== strings) continue;
-    const rows = block.rows.map((r) => r.replace(/[—–]/g, '-'));
-    const starts = rows.map((r) => /^\s*(?:[A-Ga-g][#b]?\s*)?/.exec(r)[0].length);
+    if (block.rows.length !== strings || torn(block.rows)) continue;
+    block.rows.forEach((_, k) => used.add(block.at + k));
+    const rows = straighten(block.rows.map((r) => r.replace(/[—–]/g, '-')));
+    const starts = rows.map((r) => NAME.exec(r)[0].length);
     const start = Math.max(...starts);
     const width = Math.max(...rows.map((r) => r.length));
     const isBar = (c) => rows.filter((r) => r[c] === '|').length >= Math.ceil(strings * 0.7);
@@ -64,10 +133,13 @@ export function parseTab(text, { title = 'Imported tab', beats = 4, bpm = 80 } =
             const two = /[0-9]/.test(row[c + 1] ?? '') && c + 1 < to && Number(ch + row[c + 1]) <= 24;
             const f = Number(two ? ch + row[c + 1] : ch);
             const before = row[c - 1];
-            const tech = 'hp/\\'.includes(before ?? ' ') && before !== undefined ? before : null;
+            const last = hits.findLast((h) => h.s === si + 1);
+            // Some tabs write a slide as 5s7.
+            const tech = 'hp/\\'.includes(before ?? ' ') && before !== undefined ? before : before === 's' && last && last.f !== f ? (last.f < f ? '/' : '\\') : null;
             const hit = { c, s: si + 1, f, tech };
             hits.push(hit);
             if (two) c++;
+            if (f === 12 && before === '<' && row[c + 1] === '>') { hit.f = 0; hit.tech = 'o'; }
             // 7b9 is one note, bent from the seventh fret until it sounds like the ninth.
             const bend = /^b(\d{1,2})?(?:r\d{0,2})?/.exec(row.slice(c + 1, to));
             if (bend) { hit.tech = 'b'; hit.by = Math.min(3, Math.max(1, bend[1] ? Number(bend[1]) - f : 2)); c += bend[0].length; }
@@ -75,12 +147,12 @@ export function parseTab(text, { title = 'Imported tab', beats = 4, bpm = 80 } =
         }
       });
       const chord = chordsAbove.filter((c) => c.at >= from - 2 && c.at < to).map((c) => c.name).join(' ') || null;
-      bars.push({ chord, notes: quantise(hits, from, to, beats) });
+      cells.push({ from, to, chord, hits });
     }
   }
-  while (bars.length && !bars.at(-1).notes.length) bars.pop();
-  if (!bars.some((b) => b.notes.length)) return null;
-  return makeScore({ title, inst, beats, bpm, bars, tuning, capo: parseCapo(text), rhythm: 'estimated', source: 'tab' });
+  while (cells.length && !cells.at(-1).hits.length) cells.pop();
+  if (!cells.some((c) => c.hits.length)) return null;
+  return { inst, strings, tuning, capo: parseCapo(text), cells, left: lines.filter((l, i) => !used.has(i) && tabbish(l)).length };
 }
 
 function readTuning(rows, inst) {
@@ -95,7 +167,7 @@ function readTuning(rows, inst) {
   });
 }
 
-function quantise(hits, from, to, beats) {
+export function quantise(hits, from, to, beats) {
   if (!hits.length) return [];
   const cols = [...new Set(hits.map((h) => h.c))].sort((a, b) => a - b);
   const width = to - from;

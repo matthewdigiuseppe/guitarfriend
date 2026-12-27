@@ -116,7 +116,7 @@ main{flex:1;padding-bottom:24px}
 .under{max-width:1240px;margin:16px auto 0;padding:0 var(--gut);display:grid;gap:12px}
 .stripwrap{overflow-x:auto;padding:4px}.strip{display:flex;gap:4px;min-width:100%;width:max-content}
 .strip button{flex:1 0 auto;min-width:52px;display:grid;padding:5px 8px;background:var(--guard);text-align:left;border-radius:6px;line-height:1.15;min-height:50px;align-content:start;max-width:150px}
-.strip b{font-size:13px;color:var(--soft);font-weight:600}.strip span{font-weight:750;min-height:1.15em;white-space:nowrap}
+.strip b{font-size:13px;color:var(--soft);font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.strip span{font-weight:750;min-height:1.15em;white-space:nowrap}
 .strip .at{box-shadow:inset 0 -5px var(--gold)}.strip .in{background:var(--ink);color:var(--guard)}.strip .in b{color:inherit}
 .more>summary{color:#fff;font-weight:650;min-height:44px;display:inline-flex;align-items:center;gap:8px;cursor:pointer;background:var(--deep);border-radius:10px;padding:0 14px;list-style:none}.more>summary::-webkit-details-marker{display:none}.more[open]>summary{margin-bottom:10px}
 .opts{display:flex;flex-wrap:wrap;gap:10px;align-items:end}
@@ -149,7 +149,7 @@ select{width:auto;padding-right:8px;max-width:100%}
 .field{display:grid;gap:4px;font-size:15px;flex:1 1 170px}.field>span{font-weight:650}.field.short{flex:0 1 100px}.field select{width:100%}
 .import>.field,.compose>.field{flex:none}.fields{display:flex;flex-wrap:wrap;gap:12px}textarea{font:15px/1.4 ui-monospace,Menlo,Consolas,monospace;resize:vertical;white-space:pre;overflow-x:auto}
 .sites{display:flex;flex-wrap:wrap;gap:4px 20px}.sites a{display:inline-grid;align-items:center;min-height:44px;font-weight:650;color:var(--thumb);text-underline-offset:4px}
-.report{font-size:16px}.report:empty{display:none}.compose{display:grid;gap:12px;padding-top:20px;border-top:1.5px solid var(--line)}.compose>button{justify-self:start}
+.report{font-size:16px}.report:empty{display:none}.compose{display:grid;gap:12px;padding-top:20px;border-top:1.5px solid var(--line)}.compose>button{justify-self:start}.import>.row{margin-top:0}.words .compose{margin-top:22px}
 
 /* neck */
 .neckband{background:var(--maple);border-block:7px solid light-dark(#a8743a,#5d3a18)}.neckband .neck-num{fill:#5d3d1a}

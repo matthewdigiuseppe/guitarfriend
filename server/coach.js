@@ -1,6 +1,6 @@
 // Asks Claude on behalf of the page. The page validates what comes back; this file only gets it safely there.
 import Anthropic from '@anthropic-ai/sdk';
-import { ASK_SCHEMA, COMPOSE_SCHEMA, askPrompt, composePrompt } from '../public/js/coach/prompt.js';
+import { QUESTIONS } from '../public/js/coach/prompt.js';
 
 const MODEL = process.env.COACH_MODEL ?? 'claude-opus-5-6';
 let client;
@@ -19,20 +19,20 @@ export async function coachReady() {
 
 const fail = (code, http = 502) => Object.assign(new Error(code), { code, http });
 
-export async function answer({ mode, question, context, request, inst, level, style }) {
-  const compose = mode === 'compose';
-  const asked = compose ? request : question;
+export async function answer({ mode, ...body }) {
+  const q = Object.hasOwn(QUESTIONS, mode) ? QUESTIONS[mode] : null;
+  const asked = q && body[q.needs];
   if (typeof asked !== 'string' || !asked.trim()) throw fail('invalid_request', 400);
   let msg;
   try {
     msg = await getClient().beta.messages.create({
       model: MODEL,
       max_tokens: 16000,
-      output_config: { effort: compose ? 'medium' : 'low', format: { type: 'json_schema', schema: compose ? COMPOSE_SCHEMA : ASK_SCHEMA } },
+      output_config: { effort: q.effort, format: { type: 'json_schema', schema: q.schema } },
       // If a safety filter declines by mistake, the API retries on its default fallback model in the same call.
       betas: ['server-side-fallback-2026-07-01'],
       fallbacks: 'default',
-      messages: [{ role: 'user', content: compose ? composePrompt({ request, inst, level, style }) : askPrompt({ question, context }) }],
+      messages: [{ role: 'user', content: q.prompt(body) }],
     });
   } catch (e) {
     if (e instanceof Anthropic.AuthenticationError || e instanceof Anthropic.PermissionDeniedError) throw fail('not_granted', 401);

@@ -20,7 +20,7 @@ Guitar opens on Advanced. The switch is on the Today screen, or say "basics" or 
 - A short daily plan: one new thing, a scale lick or something due for review, the new thing again, then a tune. Lessons due in your other courses come back for review.
 - Tempo that follows how you play: a clean run at a higher speed counts at that speed, "too easy" jumps ahead, and "I know this one" skips the lesson.
 - Songs in more than one style: fingerpicked, strummed, or the melody with a pick.
-- Paste a tab or chord sheet and play along.
+- Paste a tab or chord sheet and play along. Claude can work out the rhythm that plain tab leaves out.
 - Scales on the neck with a backing band, chord families, Nashville numbers.
 - Tuner and timing check.
 - A coach (Claude) that answers questions and writes practice pieces.
@@ -55,11 +55,13 @@ Say "help" for the list. Some to start with: "play", "slower", "half speed", "lo
 
 - It cannot hear whether you played the right notes. You grade each run.
 - The timing check needs single notes, one or two to the beat.
-- Pasted tab has no reliable rhythm, so timing is estimated.
+- Pasted tab has no reliable rhythm. The app goes by the spacing, or asks Claude if it is connected. Both can be wrong, and you can switch between them.
 
 ## Code
 
 `public/` is the whole app: plain JavaScript modules, no build step. `js/music`, `js/audio/{pitch,timing}`, `js/voice/commands` and `js/coach/plan` are pure functions. `server/` serves the files and passes coach questions to Claude.
+
+`js/music/tabparse` reads the frets of a pasted tab and `js/music/rhythm` lays Claude's timing over them. Claude only ever returns beats, by note number, so its answer cannot change a string or a fret.
 
 ```sh
 npm test

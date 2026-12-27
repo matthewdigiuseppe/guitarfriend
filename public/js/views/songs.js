@@ -3,7 +3,9 @@ import { SONGS, TAB_SITES } from '../content/songs.js';
 import { PATTERNS } from '../music/score.js';
 import { STRUMS } from '../music/strum.js';
 import { WAYS, songRef } from '../content/find.js';
-import { detectKind, parseTab, extractChords, parseCapo } from '../music/tabparse.js';
+import { detectKind, readTab, spacedScore, extractChords, parseCapo, guessTitle } from '../music/tabparse.js';
+import { looksTorn } from '../music/rhythm.js';
+import { rhythmButton, showWhenFree, timedSong } from './rhythm.js';
 import { annotate } from '../music/fingering.js';
 import { coachProblem } from '../coach/coach.js';
 
@@ -30,19 +32,27 @@ export function songsView(app) {
   // --- import ---
   const box = h('textarea', { id: 'tab-text', rows: 9, spellcheck: 'false', autocapitalize: 'off', placeholder: EXAMPLE, oninput: look });
   const title = h('input', { id: 'tab-title', type: 'text', maxlength: 60, placeholder: 'Untitled', autocomplete: 'off' });
-  const bpm = h('input', { id: 'tab-bpm', type: 'number', min: 40, max: 220, value: 90, inputmode: 'numeric' });
+  const bpm = h('input', { id: 'tab-bpm', type: 'number', min: 40, max: 220, value: 90, inputmode: 'numeric', oninput: () => { tempoSet = true; } });
   const group = (label, list) => h('optgroup', { label }, Object.entries(list).map(([k, p]) => h('option', { value: k }, p.name)));
   const pattern = h('select', { id: 'tab-pattern' }, group('Fingerpicked', PATTERNS), group('Strummed', STRUMS)); pattern.value = app.course.way === 'fingers' ? 'travis' : 'boom';
   const patternRow = h('label', { class: 'field' }, h('span', {}, 'Pattern'), pattern);
   const report = h('p', { class: 'report', role: 'status' });
   const save = h('button', { type: 'button', class: 'big', id: 'tab-save', disabled: true, onclick: add }, 'Add and play');
+  let tempoSet = false; const newId = () => 'u' + Date.now().toString(36);
+  const claudeSay = h('p', { class: 'report', id: 'claude-say', role: 'status' });
+  const claude = app.coach.provider && rhythmButton(app, { id: 'tab-claude', label: 'Let Claude read the rhythm', say: claudeSay, ask: () => ({ text: box.value, title: title.value.trim() || title.placeholder, bpm: tempoSet ? Number(bpm.value) || null : null }), done: (got) => {
+    const song = store.addSong({ id: newId(), kind: 'tab', title: got.score.title, ...timedSong(got) });
+    showWhenFree(app, claude, song);
+  } });
   let ready = null;
   function look() {
     const text = box.value; ready = null; save.disabled = true;
+    title.placeholder = (text.trim() && guessTitle(text)) || 'Untitled';
+    const torn = looksTorn(text); if (claude) claude.hidden = !torn;
     const kind = text.trim() ? detectKind(text) : null;
     patternRow.hidden = kind !== 'chords' || inst === 'bass';
     if (!text.trim()) { report.textContent = ''; return; }
-    if (!kind) { report.textContent = 'No tab or chords in there that I can read yet.'; return; }
+    if (!kind) { report.textContent = torn ? `The lines of this tab do not match up. ${claude ? 'Claude may be able to put them back in order.' : 'Paste it with its line breaks.'}` : 'No tab or chords in there that I can read yet.'; return; }
     const capo = parseCapo(text);
     if (kind === 'chords') {
       const chords = extractChords(text);
@@ -50,18 +60,19 @@ export function songsView(app) {
       ready = { kind: 'chart', chords, capo };
       report.textContent = `Found ${chords.length} chords: ${[...new Set(chords)].slice(0, 8).join(', ')}. I will give each one a bar, so check that against the recording.${capo ? ` Capo at fret ${capo}.` : ''}`;
     } else {
-      const score = parseTab(text, { title: title.value || 'Imported tab', bpm: Number(bpm.value) || 90 });
-      if (!score?.bars?.length) { report.textContent = 'That looks like tab, but the lines do not match up. Paste it with its line breaks.'; return; }
+      const tab = readTab(text);
+      const score = tab && spacedScore(tab, { title: title.value.trim() || guessTitle(text) || 'Imported tab', bpm: Number(bpm.value) || 90 });
+      if (!score?.bars?.length) { report.textContent = `That looks like tab, but the lines do not match up. ${claude ? 'Claude may be able to put them back in order.' : 'Paste it with its line breaks.'}`; return; }
       const a = annotate(score); const notes = score.bars.reduce((n, b) => n + b.notes.length, 0);
       const bad = a.report.impossible.length;
-      ready = { kind: 'tab', inst: score.inst, score };
-      report.textContent = `Read ${score.bars.length} bars and ${notes} notes for ${score.inst}. Plain tab does not carry rhythm, so the timing is worked out from the spacing.${bad ? ` Bar ${a.report.impossible[0].bar + 1} has a stretch no hand can make, so the tab may be wrong there.` : ''}`;
+      ready = { kind: 'tab', inst: score.inst, score, text };
+      report.textContent = `Read ${score.bars.length} bars and ${notes} notes for ${score.inst}.${tab.left ? ` ${tab.left} more line${tab.left === 1 ? ' looks' : 's look'} like tab but would not line up, so part of it is missing${claude ? ' unless Claude sorts it out' : ''}.` : ''} Plain tab does not carry rhythm, so ${claude ? 'the app goes by the spacing. Claude can do better, more so with a title it knows' : 'the timing is worked out from the spacing'}.${bad ? ` Bar ${a.report.impossible[0].bar + 1} has a stretch no hand can make, so the tab may be wrong there.` : ''}`;
     }
     save.disabled = false;
   }
   function add() {
     if (!ready) return;
-    const song = { id: 'u' + Date.now().toString(36), title: title.value.trim() || (ready.kind === 'tab' ? 'Imported tab' : 'Chord chart'), bpm: Math.min(220, Math.max(40, Number(bpm.value) || 90)), ...ready, ...(ready.kind === 'chart' ? { pattern: pattern.value } : {}) };
+    const song = { id: newId(), title: title.value.trim() || guessTitle(box.value) || (ready.kind === 'tab' ? 'Imported tab' : 'Chord chart'), bpm: Math.min(220, Math.max(40, Number(bpm.value) || 90)), ...ready, ...(ready.kind === 'chart' ? { pattern: pattern.value } : {}) };
     store.addSong(song);
     if (song.kind === 'tab' && song.inst !== inst) app.setInstrument(song.inst);
     app.open(song.id);
@@ -100,7 +111,7 @@ export function songsView(app) {
         h('label', { class: 'field' }, h('span', {}, 'Find a tab'), q), out,
         h('label', { class: 'field' }, h('span', {}, 'Tab or chords'), box),
         h('div', { class: 'fields' }, h('label', { class: 'field' }, h('span', {}, 'Title'), title), h('label', { class: 'field short' }, h('span', {}, 'Tempo'), bpm), patternRow),
-        report, save,
+        report, h('div', { class: 'row' }, save, claude), claudeSay,
         app.coach.provider && h('div', { class: 'compose' }, h('h2', {}, 'Have the coach write one'), h('p', {}, 'Claude drafts it. The app then checks that every note exists, fits the key and can be reached by a human hand.'), h('label', { class: 'field' }, h('span', {}, 'What would help you?'), ask), askGo, askSay))));
   look();
   return { el, hints: [...(app.course.level === 'advanced' ? ['open The Entertainer', 'open Red Haired Boy'] : ['open Red River Valley', 'open Back Porch Roll']), 'today'], context: () => ({ screen: 'songs', instrument: inst }), run: () => false };
