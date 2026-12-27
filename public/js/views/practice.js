@@ -17,8 +17,7 @@ export function practiceView(app, item, block) {
   const band = item.band ?? [];
 
   player.load(score, band);
-  player.mix.band = band.length > 0 && Boolean(settings.band ?? inst === 'bass');
-  setParts('both', false);
+  player.mix.band = Boolean(settings.band ?? inst === 'bass'); // drums play even when there is no second part
   player.setBpm(progress().bpm);
 
   // --- stage ---
@@ -45,13 +44,16 @@ export function practiceView(app, item, block) {
   function setParts(which, update = true) {
     if (inst === 'bass') {
       player.mix.finger = which !== 'band'; player.mix.thumb = false;
-      if (update) player.mix.band = which !== 'fingers' && band.length > 0;
+      if (update) player.mix.band = which !== 'fingers';
     } else {
       player.mix.thumb = which === 'both' || which === 'thumb'; player.mix.finger = which === 'both' || which === 'fingers';
       if (which === 'band') player.mix.band = true;
     }
     if (update) { partsSwitch.set(which); bandT.set(player.mix.band); }
   }
+
+  setParts(inst === 'bass' && !player.mix.band ? 'fingers' : 'both');
+  if (inst !== 'bass') { player.mix.band = Boolean(settings.band); bandT.set(player.mix.band); }
 
   // --- loop strip ---
   const strip = h('div', { class: 'strip', role: 'group', 'aria-label': 'Bars. Tap one to loop it, tap another to stretch the loop.' });
@@ -132,7 +134,7 @@ export function practiceView(app, item, block) {
       h('div', { class: 'plate-tempo' }, h('button', { type: 'button', class: 'step', 'aria-label': 'Slower', onclick: () => player.setBpm(player.bpm - 4) }, '−'), tempoKnob.el, h('button', { type: 'button', class: 'step', 'aria-label': 'Faster', onclick: () => player.setBpm(player.bpm + 4) }, '+'), h('div', { class: 'readout' }, bpmOut, h('span', {}, 'beats a minute'))),
       h('div', { class: 'plate-speeds', role: 'group', 'aria-label': 'Speed' }, speeds),
       playBtn),
-    h('div', { class: 'under' }, h('div', { class: 'striprow' }, h('div', { class: 'stripwrap' }, strip), whole), h('details', { class: 'more', open: innerWidth >= 900 }, h('summary', {}, 'Tab and sound settings'), h('div', { class: 'opts' }, band.length > 0 && inst !== 'bass' && bandT.el, clickT.el, countT.el, layoutT.el, handsT.el, zoomRow, h('span', { class: 'volume' }, volume.el, h('span', {}, 'Volume'))))),
+    h('div', { class: 'under' }, h('div', { class: 'striprow' }, h('div', { class: 'stripwrap' }, strip), whole), h('details', { class: 'more', open: innerWidth >= 900 }, h('summary', {}, 'Tab and sound settings'), h('div', { class: 'opts' }, inst !== 'bass' && bandT.el, clickT.el, countT.el, layoutT.el, handsT.el, zoomRow, h('span', { class: 'volume' }, volume.el, h('span', {}, 'Volume'))))),
     h('div', { class: 'guard desk' }, rating, hand, words));
 
   const ui = {
@@ -179,7 +181,7 @@ export function practiceView(app, item, block) {
         case 'loopHere': player.setLoop(shownBar, shownBar); return `Looping bar ${shownBar + 1}`;
         case 'loopHard': { const b = score.report.hardest?.bar ?? 0; const to = Math.min(b, score.bars.length - 1); const from = Math.max(0, to - (score.report.hardest?.from !== score.report.hardest?.to ? 1 : 0)); player.setLoop(from, to); return from === to ? `Bar ${to + 1} is the hard one. Looping it.` : `Bars ${from + 1} to ${to + 1}, over the change.`; }
         case 'parts': setParts(c.parts); return true;
-        case 'toggle': if (c.what === 'band' && !band.length) return 'This one has no band part.'; player.mix[c.what] = c.on; ({ band: bandT, click: clickT, countIn: countT })[c.what].set(c.on); return true;
+        case 'toggle': player.mix[c.what] = c.on; if (c.what === 'band' && inst === 'bass') partsSwitch.set(c.on ? 'both' : 'fingers'); ({ band: bandT, click: clickT, countIn: countT })[c.what].set(c.on); return true;
         case 'layout': setLayout(c.layout); store.setting({ layout: c.layout }); return true;
         case 'zoom': zoom(c.by); return true;
         case 'hands': stage.hands = c.show; handsT.set(c.show); store.setting({ hands: c.show }); if (layout === 'page') drawPageBox(); return true;

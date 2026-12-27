@@ -69,4 +69,7 @@ test('the local server serves only public files and only its own page may use th
   const post = (headers) => fetch(`${base}/api/coach`, { method: 'POST', headers, body: '{}' });
   assert.equal((await post({ 'content-type': 'application/json', origin: 'https://evil.example' })).status, 403);
   assert.equal((await post({ 'content-type': 'text/plain' })).status, 415);
+  assert.equal((await post({ 'content-type': 'application/json', origin: 'null' })).status, 403);
+  assert.equal((await fetch(`${base}/%E0%A4%A`)).status, 400);
+  assert.equal((await fetch(`${base}/`)).status, 200, 'still up after bad requests');
 });

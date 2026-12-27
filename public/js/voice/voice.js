@@ -80,7 +80,9 @@ export class Voice {
       last.end = performance.now(); this.deafUntil = last.end + 350;
     };
     if (this.tts) {
-      try { await this.tts.speak(text.slice(0, 1900), { language: 'en' }); done(); return; } catch (e) { if (e?.code !== 'not_granted') { done(); return; } this.tts = null; }
+      // If the player has turned reading aloud off, stay quiet. Using another voice would override that choice.
+      try { if (!this.muted) await this.tts.speak(text.slice(0, 1900), { language: 'en' }); } catch (e) { if (e?.code === 'not_granted') this.muted = true; }
+      return done();
     }
     const synth = globalThis.speechSynthesis;
     if (!synth) return done();
@@ -91,5 +93,5 @@ export class Voice {
     synth.speak(u);
     setTimeout(() => { if (!synth.speaking) done(); }, 1500);
   }
-  hush() { this.tts?.stop?.(); globalThis.speechSynthesis?.cancel(); if (this.last?.end === Infinity) this.last.end = performance.now(); this.deafUntil = 0; }
+  hush() { this.tts?.stop?.()?.catch?.(() => {}); globalThis.speechSynthesis?.cancel(); if (this.last?.end === Infinity) this.last.end = performance.now(); this.deafUntil = 0; }
 }

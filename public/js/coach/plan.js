@@ -33,7 +33,7 @@ export function grade(progress, lesson, mark, now) {
 
 /**
  * Today's five blocks. The current lesson appears twice with something else in between,
- * because coming back to a skill after a gap is what makes it stick.
+ * because short, interleaved returns did better than one long block in the (few, small) studies of musicians.
  */
 export function planSession({ course, progress, songs, now }) {
   const minutes = course[0].id.startsWith('b') ? 2 : 3;

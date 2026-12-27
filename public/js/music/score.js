@@ -122,7 +122,6 @@ export function bassLine(chords, { beats = 4, bpm = 80, style = 'two', ...rest }
       if (!thumb) return;
       const rootPc = (TUNINGS.guitar[thumb[0].s - 1] + thumb[0].f) % 12;
       const root = bassSpot(rootPc);
-      const rootMidi = pitchAt(BASS, root.s, root.f);
       // The fifth sits one string over and two frets up; on the thinnest string drop to the one below.
       const five = root.s > 1 ? { s: root.s - 1, f: root.f + 2 } : { s: root.s + 1, f: root.f };
       const t0 = i * span;
@@ -132,7 +131,6 @@ export function bassLine(chords, { beats = 4, bpm = 80, style = 'two', ...rest }
         notes.push({ t: t0, d: Math.min(2, span), ...root });
         if (span >= 4) notes.push({ t: t0 + 2, d: 2, ...five });
       }
-      void rootMidi;
     });
     return { chord: names.join(' '), notes };
   });

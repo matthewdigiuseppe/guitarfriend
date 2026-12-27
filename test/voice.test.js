@@ -39,3 +39,13 @@ test('voice: picks itself up when the browser ends recognition, and stays off wh
   v.stop(); await new Promise((r) => setTimeout(r, 320));
   assert.equal(recs.length, 2);
 });
+
+test('voice: if reading aloud was turned off, it stays quiet and does not switch to the browser voice', async () => {
+  const { v, hear, got } = rig(); let spoken = 0; let asked = 0;
+  globalThis.speechSynthesis = { speak() { spoken++; }, cancel() {}, speaking: false };
+  v.tts = { speak: async () => { asked++; throw { code: 'not_granted' }; }, stop: async () => { throw { code: 'not_granted' }; } };
+  await v.say('One.'); await v.say('Two.'); v.hush();
+  assert.equal(spoken, 0); assert.equal(asked, 1);
+  hear('play'); assert.deepEqual(got, ['play']);
+  delete globalThis.speechSynthesis;
+});

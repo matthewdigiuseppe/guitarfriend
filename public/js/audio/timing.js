@@ -51,7 +51,7 @@ export function describeTiming(r, history = []) {
       ? 'I heard too few notes to judge. Move the device closer to the guitar and try again.'
       : 'I heard notes but could not find a beat in them. Try one note per beat with the thumb only.';
   }
-  const parts = [`Your notes landed within about ${Math.round(r.steadiness)} milliseconds of your own beat.`];
+  const parts = [`Your notes typically landed within about ${Math.round(r.steadiness)} milliseconds of your own beat.`];
   if (Math.abs(r.tempoError) < 1.5) parts.push('The tempo held.');
   else parts.push(`Without the click you settled at ${Math.round(r.playedBpm)}, ${r.tempoError > 0 ? 'faster' : 'slower'} than you set out.`);
   if (Math.abs(r.drift) >= 3) parts.push(r.drift > 0 ? 'You sped up as you went.' : 'You slowed down as you went.');

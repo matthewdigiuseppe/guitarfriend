@@ -1,4 +1,4 @@
-import { h, fill, calm } from './ui/dom.js';
+import { h, fill } from './ui/dom.js';
 import { finishTile } from './ui/finish.js';
 import { chordBox, describeShape } from './ui/neck.js';
 import { Engine, Player } from './audio/engine.js';
@@ -7,7 +7,7 @@ import { Voice } from './voice/voice.js';
 import { parseCommand, HELP } from './voice/commands.js';
 import { Coach, coachProblem } from './coach/coach.js';
 import { SONGS } from './content/songs.js';
-import { courseFor, GUITAR_COURSE, BASS_COURSE } from './content/lessons.js';
+import { courseFor } from './content/lessons.js';
 import { isLearned } from './coach/plan.js';
 import { chordShapes } from './music/shapes.js';
 import { parseChord, chordInWords } from './music/theory.js';
@@ -145,9 +145,9 @@ function start(kept) {
   }
   const plain = (t) => t.toLowerCase().replace(/[^a-z0-9 ]/g, '');
   function openByName(q) {
-    const words = plain(q).split(' ').filter((w) => w.length > 2);
+    const said = plain(q).trim(); const words = said.split(' ').filter((w) => !['the', 'a', 'to', 'song', 'lesson'].includes(w));
     const all = [...store.songs.map((x) => [x.id, x.title]), ...SONGS.map((x) => ['s-' + x.id, x.title]), ...courseFor(app.inst).map((x) => [x.id, x.title])];
-    const best = all.map(([id, t]) => [id, words.filter((w) => plain(t).includes(w)).length / Math.max(1, words.length)]).sort((a, b) => b[1] - a[1])[0];
+    const best = all.map(([id, t]) => [id, (plain(t) === said ? 1 : 0) + words.filter((w) => plain(t).split(' ').some((x) => x === w || (w.length > 3 && x.startsWith(w)))).length / Math.max(1, words.length)]).sort((a, b) => b[1] - a[1])[0];
     if (best?.[1] >= 0.5) return app.open(best[0]);
     app.say(`I don’t have ${q}. Paste a tab for it under Songs.`); return app.name === 'songs' ? null : app.go('songs');
   }
@@ -254,7 +254,6 @@ function start(kept) {
   globalThis.claude?.use?.('tts').then((t) => { voice.tts = t; }).catch(() => {});
   app.coach.ready.then((p) => { $('coach-btn').hidden = !p; if (p && app.name === 'songs') app.go('songs'); });
   $('coach-btn').addEventListener('click', () => app.openCoach());
-  void calm; void GUITAR_COURSE; void BASS_COURSE;
   globalThis.guitarfriend = app; // for poking at from the console and for the browser tests
 }
 

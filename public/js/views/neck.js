@@ -39,9 +39,8 @@ export function neckView(app, arg = {}) {
       ...m, label: st.labels === 'names' ? m.name : m.degree || m.name,
       kind: tones ? (m.tone ? (m.pc === tones[0].pc ? 'root' : 'tone') : 'ghost') : m.pc === notes[0].pc ? 'root' : 'scale',
     }));
-    const frets = to - Math.max(from, 1) + 1;
     fill(board, drawNeck({ inst, from, to, marks, width: st.area === 'all' ? 1080 : wide() ? 900 : 420, rowH: inst === 'bass' ? 44 : wide() || st.area === 'all' ? 36 : 38, label: `${st.root} ${st.scale} on the ${inst} neck`, onTap: (s, f) => { engine.wake(); engine.pluck(pitchAt(TUNINGS[inst], s, f), 0, { inst, voice: 'tap' + s, gain: 0.7 }); flash(s, f); } }));
-    board.classList.toggle('scrolls', st.area === 'all'); void frets;
+    board.classList.toggle('scrolls', st.area === 'all');
     fill(notesLine, notes.map((n) => h('span', {}, h('b', {}, n.name), h('i', {}, n.degree))));
     about.textContent = SCALES[st.scale].feel;
   }
