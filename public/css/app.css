@@ -26,7 +26,7 @@ a{color:inherit}
 main{flex:1;padding-bottom:24px}
 
 /* header */
-.top{display:flex;align-items:center;gap:8px 22px;padding:10px var(--gut);background:var(--deep);color:#fff;flex-wrap:wrap}
+.top{border-top:env(safe-area-inset-top,0px) solid var(--deep);display:flex;align-items:center;gap:8px 22px;padding:10px var(--gut);background:var(--deep);color:#fff;flex-wrap:wrap}
 .logo{font:400 25px/1 var(--display);text-decoration:none;padding:8px 0}
 .top nav{display:flex;gap:2px;margin-right:auto}
 .top nav a{display:grid;place-items:center;min-height:44px;padding:0 13px;text-decoration:none;font-weight:600;font-size:16px;border-radius:10px;color:rgb(255 255 255/.82)}
