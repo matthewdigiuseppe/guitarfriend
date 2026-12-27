@@ -39,7 +39,7 @@ test('licks are made of the scale they name', () => {
 });
 
 test('bass licks stay where a beginner can reach them', () => {
-  for (const l of BASS_LICKS) {
+  for (const l of BASS_LICKS.filter((x) => !x.adv)) {
     assert.equal(l.score.inst, 'bass'); assert.ok(l.score.bars.length <= 4 && l.goal <= 120, l.id);
     for (const n of flatNotes(l.score)) { assert.ok(n.s >= 1 && n.s <= 4 && n.f <= 5 && n.d >= 0.5, l.id); assert.ok(!n.tech || n.tech === 'h', `${l.id}: hammers and nothing fancier`); }
     const s = annotate(l.score); assert.deepEqual(s.report.impossible, []); for (const b of s.bars) for (const n of b.notes) assert.ok(n.tech || n.r === 'i' || n.r === 'm', `${l.id}: a finger for every pluck`);
@@ -98,7 +98,7 @@ test('each lick does what its text says', () => {
 
 test('both instruments have a licks course, and each remembers its own choice', () => {
   const g = courseFor('guitar', 'licks'); const b = courseFor('bass', 'bass-licks');
-  assert.equal(courseAt(g, 'advanced').lessons.length, 14); assert.equal(courseAt(g, 'basics').lessons.length, 6); assert.equal(courseAt(b, 'advanced').lessons.length, 10);
+  assert.equal(courseAt(g, 'advanced').lessons.length, 14); assert.equal(courseAt(g, 'basics').lessons.length, 6); assert.equal(courseAt(b, 'basics').lessons.length, 10);
   assert.equal(courseFor('bass', 'bass').id, 'bass'); assert.equal(courseFor('bass', undefined).id, 'bass');
   const old = new Store({ getItem: () => JSON.stringify({ settings: { inst: 'bass', course: 'lead', updatedAt: 3 } }), setItem() {} }); assert.equal(old.data.settings.bassCourse, 'bass'); assert.equal(old.data.settings.course, 'lead');
 });

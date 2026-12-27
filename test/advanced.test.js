@@ -126,7 +126,6 @@ test('shorthand reads the way its comment says', () => {
 
 test('levels: advanced lessons stay out of the basics and the other way round', () => {
   for (const c of guitar) { const a = courseAt(c, 'advanced'); const b = courseAt(c, 'basics'); assert.equal(a.lessons.length + b.lessons.length, c.lessons.length); assert.ok(a.lessons.length >= 6 && a.about !== b.about); assert.equal(courseAt(c, undefined).level, 'basics'); }
-  const bass = courseFor('bass'); assert.equal(courseAt(bass, 'advanced').lessons.length, bass.lessons.length); assert.equal(courseAt(bass, 'advanced').level, null);
   assert.equal(findLesson('af1', 'guitar').adv, true); assert.equal(findLesson('af1', 'bass'), null);
   for (const l of hard) assert.ok(l.goal >= 100, `${l.id} has a real tempo`);
 });
@@ -173,5 +172,4 @@ test('songs suit the level, in every course', () => {
   for (const c of guitar) assert.ok(SONGS.filter((s) => s.level >= 4 && s.ways.includes(c.way)).length >= 3, `${c.id} has hard tunes`);
   assert.equal(songRef(song('billy'), courseFor('guitar', 'flat')), 's-billy--pick');
   assert.match(composePrompt({ request: 'x', inst: 'guitar', style: 'fingers', level: 'advanced: an experienced player' }), /experienced player, so no exercises/);
-  assert.doesNotMatch(composePrompt({ request: 'x', inst: 'bass', level: 'advanced' }), /no exercises/);
 });

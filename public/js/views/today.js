@@ -25,7 +25,7 @@ export function todayView(app) {
     if (levels) for (const b of levels) b.setAttribute('aria-pressed', String(b.id === `level-${course.level}`));
     fill(top,
       h('h1', {}, finished ? 'That’s today done.' : fresh ? (inst === 'bass' ? `${minutes} minutes on the low end` : `${minutes} minutes of ${course.act}`) : 'Pick up where you were'),
-      h('p', {}, finished ? 'Come back tomorrow. The gap between sessions is where it sinks in.' : inst === 'bass' ? 'Short turns. Play the new thing twice, with something else in between.' : 'Short blocks. The new skill comes round twice, with something else between, because picking it up again after a gap seems to help.'),
+      h('p', {}, finished ? 'Come back tomorrow. The gap between sessions is where it sinks in.' : inst === 'bass' && course.level !== 'advanced' ? 'Short turns. Play the new thing twice, with something else in between.' : 'Short blocks. The new skill comes round twice, with something else between, because picking it up again after a gap seems to help.'),
       h('div', { class: 'row' },
         h('button', { class: 'big', type: 'button', id: 'start-session', onclick: () => (finished ? app.newSession() : app.startSession()) }, finished ? 'Plan another round' : fresh ? 'Start practice' : `Carry on: ${next.title}`),
         !fresh && !finished && h('button', { class: 'quiet', type: 'button', onclick: () => app.newSession() }, 'Start over')));
@@ -35,7 +35,7 @@ export function todayView(app) {
     fill(path,
       h('div', {}, h('h2', {}, course.level === 'advanced' ? `Advanced ${course.name.toLowerCase()}` : `The ${course.name.toLowerCase()} course`),
         course.about && h('p', {}, course.about),
-        h('p', {}, learned ? `${learned} of ${lessons.length} at full speed. ` : `${lessons.length} ${course.unit ?? 'lessons'}. `, inst === 'bass' ? 'Three clean runs in a row raise the tempo.' : 'Three clean runs in a row raise the tempo a little, “too easy” raises it a lot, and “I know this one” skips the lesson.')),
+        h('p', {}, learned ? `${learned} of ${lessons.length} at full speed. ` : `${lessons.length} ${course.unit ?? 'lessons'}. `, inst === 'bass' && course.level !== 'advanced' ? 'Three clean runs in a row raise the tempo.' : 'Three clean runs in a row raise the tempo a little, “too easy” raises it a lot, and “I know this one” skips the lesson.')),
       h('ol', { class: 'lessons' }, lessons.map((l) => {
         const p = progress[l.id]; const share = p ? Math.max(0.04, Math.min(1, (p.bpm - l.bpm) / (l.goal - l.bpm))) : 0;
         return h('li', {}, h('button', { type: 'button', onclick: () => app.open(l.id) }, h('span', { class: 'lt' }, l.title, course.unit === 'licks' && h('small', {}, `${l.key[0]} ${l.key[1]}`)), h('span', { class: 'bar', 'aria-hidden': 'true' }, h('i', { style: { width: `${share * 100}%` } })), h('span', { class: 'lb' }, p ? (isLearned(p, l) ? 'Full speed' : `${p.bpm} of ${l.goal}`) : `from ${l.bpm}`)));
@@ -55,5 +55,5 @@ export function planFor(app) {
   // The planner starts everyone at song level one, so the hard songs, four and five, are handed over as one and two.
   const songs = SONGS.filter((s) => (inst === 'bass' || s.ways.includes(course.way)) && (hard ? s.level >= 4 : s.level <= 3)).map((s) => ({ id: songRef(s, course).replace(/^s-/, ''), title: s.title, level: hard ? s.level - 3 : s.level }));
   const others = coursesFor(inst).filter((c) => c.id !== course.id).map((c) => courseAt(c, course.level));
-  return planSession({ course: course.lessons, others: others.flatMap((c) => c.lessons), licks: others.find((c) => c.unit === 'licks')?.lessons, progress: app.store.data.progress[inst], songs, now: Date.now(), minutes: inst === 'bass' ? 2 : hard ? 5 : 3 });
+  return planSession({ course: course.lessons, others: others.flatMap((c) => c.lessons), licks: others.find((c) => c.unit === 'licks')?.lessons, progress: app.store.data.progress[inst], songs, now: Date.now(), minutes: hard ? 5 : inst === 'bass' ? 2 : 3 });
 }

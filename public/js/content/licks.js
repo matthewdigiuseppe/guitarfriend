@@ -4,6 +4,7 @@
 import { makeScore } from '../music/score.js';
 import { KEYS, SCALES, mod, noteFromDegree, pitchClass, transposeChord } from '../music/theory.js';
 import { bar, swung } from './write.js';
+import { ADV_BASS_LICKS } from './advanced-bass-licks.js';
 
 const pick = (bars, rest) => makeScore({ hand: 'pick', bars, ...rest });
 const hybrid = (bars, rest) => makeScore({ hand: 'hybrid', bars, ...rest });
@@ -205,6 +206,7 @@ export const BASS_LICKS = [
     score: low([bar('G', '4:3 - - - 2:0 - - -'), bar('G', '4:3 - - - 2:0 - - -'), bar('G', '4:3 - - - 2:0 - - -'), bar('G', '1:0 2:2 2:0 3:2 3:0 3:2 4:3 -')]),
     why: 'Three bars of holding the song up, then one bar to show off. A fill tells everybody that the next line is coming.',
     listen: 'Beat one after the fill is the most important note here.', slip: 'Speeding up in the fill because it is fun.' },
+  ...ADV_BASS_LICKS,
 ];
 
 /** The licks that live in one scale, easy ones first. */

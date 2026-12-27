@@ -206,7 +206,7 @@ export function pickStroke(t, times) {
   return frac < 0.05 ? 'd' : 'u';
 }
 
-/** Picking hand. Guitar: thumb owns the bass strings on the beat, fingers share the rest. Bass: strict index-middle alternation. */
+/** Picking hand. Guitar: thumb owns the bass strings on the beat, fingers share the rest. Bass: strict index-middle alternation, carrying on from any finger the author wrote. */
 export function pickingHand(score, { fingers = 3 } = {}) {
   const out = new Map();
   if (score.inst === 'bass') {
@@ -216,8 +216,11 @@ export function pickingHand(score, { fingers = 3 } = {}) {
       const at = bi * score.beats + n.t;
       if (at - end >= score.beats) last = 'm'; // a long rest resets to index
       if (isSlur(n)) return;
-      last = last === 'm' ? 'i' : 'm';
-      out.set(n, last);
+      const mates = bar.notes.filter((m) => m.t === n.t); const under = mates.filter((m) => m.s > n.s).length;
+      if (n.r) { if (n.r === 'i' || n.r === 'm') last = n.r; }
+      else if (mates.length > 1) { out.set(n, ['p', 'i', 'm', 'a'][under]); last = 'm'; end = at; return; } // several strings at once: the thumb takes the lowest
+      else last = last === 'm' ? 'i' : 'm';
+      out.set(n, n.r ?? last);
       end = at;
     }));
     return out;

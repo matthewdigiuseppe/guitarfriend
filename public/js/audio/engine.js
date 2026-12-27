@@ -3,6 +3,9 @@ import { renderPluck, renderDrum } from './synth.js';
 import { midiToFreq } from '../music/theory.js';
 import { flatNotes, soundNotes, noteMidi, scoreBeats } from '../music/score.js';
 
+/** Thumb and pop ring brighter than a plucked bass string. */
+const isSlapped = (score, n) => score.hand === 'slap' && n.tech !== 'x' && (n.r === 'p' || n.r === 'i');
+
 export class Engine {
   constructor() { this.cache = new Map(); this.strings = new Map(); this.volume = 0.8; }
   get ctx() {
@@ -40,18 +43,18 @@ export class Engine {
     return b;
   }
   prepare(score) {
-    for (const n of flatNotes(score)) this.note(noteMidi(score, n), score.inst, n.tech);
+    for (const n of flatNotes(score)) this.note(noteMidi(score, n), score.inst, n.tech, isSlapped(score, n));
   }
-  note(midi, inst, tech) {
+  note(midi, inst, tech, slap = false) {
     const tone = tech === 'mute' ? 'mute' : tech === 'x' ? 'dead' : 'open';
-    return this.buffer(`${inst}${midi}${tone}`, (sr) => renderPluck(midiToFreq(midi), sr, { tone, dark: inst === 'bass' ? 0.62 : midi < 55 ? 0.42 : 0.3, seconds: tone === 'open' ? 3 : 0.9, seed: midi + 3 }));
+    return this.buffer(`${inst}${midi}${tone}${slap ? 'slap' : ''}`, (sr) => renderPluck(midiToFreq(midi), sr, { tone, dark: slap ? 0.3 : inst === 'bass' ? 0.62 : midi < 55 ? 0.42 : 0.3, seconds: tone === 'open' ? 3 : 0.9, seed: midi + 3 }));
   }
   /** voice identifies the physical string, so a new note stops the old one the way a real string does. */
-  pluck(midi, when = 0, { gain = 0.5, inst = 'guitar', tech = null, voice = null, hold = null, by = 0, from = 0 } = {}) {
+  pluck(midi, when = 0, { gain = 0.5, inst = 'guitar', tech = null, voice = null, hold = null, by = 0, from = 0, slap = false } = {}) {
     const ctx = this.ctx;
     const at = Math.max(when, ctx.currentTime);
     const src = ctx.createBufferSource();
-    src.buffer = this.note(midi, inst, tech);
+    src.buffer = this.note(midi, inst, tech, slap);
     const g = ctx.createGain();
     // Hammer-ons and pull-offs have no pick attack.
     const soft = tech === 'h' || tech === 'p' || tech === '/' || tech === '\\' || tech === 'r';
@@ -203,7 +206,7 @@ export class Player {
       // A strum is many strings, so each one is quieter. Picked lines stop when the written note does; chords ring on.
       const line = score.hand === 'pick' || score.hand === 'hybrid';
       const base = score.inst === 'bass' ? 0.8 : n.sweep ? 0.5 * Math.sqrt(2 / n.sweep) : thumb && !line ? 0.46 : n.voice === 'melody' || line ? 0.62 : 0.5;
-      e.pluck(noteMidi(score, n), when(n.at) + (n.lag ?? 0), { gain: base * (n.acc ? 1.35 : 1), inst: score.inst, tech: n.tech, voice: 'me' + n.s, by: n.by ?? 0, from: n.from ?? 0, hold: score.inst === 'bass' ? n.d * spb * 0.92 : line || n.cut ? n.d * spb : null });
+      e.pluck(noteMidi(score, n), when(n.at) + (n.lag ?? 0), { gain: base * (n.acc ? 1.35 : 1), inst: score.inst, tech: n.tech, voice: 'me' + n.s, slap: isSlapped(score, n), by: n.by ?? 0, from: n.from ?? 0, hold: score.inst === 'bass' ? n.d * spb * 0.92 : line || n.cut ? n.d * spb : null });
     }
   }
   /** Where the ear is right now. counting is how many beats remain before the music starts, or 0. */

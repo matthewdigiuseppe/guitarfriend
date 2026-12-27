@@ -18,10 +18,11 @@ export function detectKind(text) {
 
 /** The first line above the tab that reads like a title. */
 export function guessTitle(text) {
+  const pro = /^\s*\{\s*(?:title|t)\s*:\s*([^}]{2,60})\}/im.exec(text); if (pro) return pro[1].trim(); // ChordPro says so itself
   for (const l of text.split(/\r?\n/).map((x) => x.trim()).filter(Boolean)) {
     if (tabbish(l) || isTabLine(l)) return '';
     const name = l.replace(/^(?:song|title)\s*:\s*/i, '').replace(/\s*[-–—,(]*\s*(?:tabs?|tabbed|transcribed|arranged)\s*(?:by\b.*)?\)?$/i, '').trim();
-    if (/[a-z]{2}/i.test(name) && name.length <= 60 && !/https?:|www\.|capo|tuning|^\[|^(?:artist|album|tabbed|tab by|difficulty|key|tempo|bpm)\b/i.test(name) && !extractChords(l).length) return name;
+    if (/[a-z]{2}/i.test(name) && name.length <= 60 && !/https?:|www\.|capo|tuning|^[[{]|^(?:artist|album|tabbed|tab by|difficulty|key|tempo|bpm)\b/i.test(name) && !extractChords(l).length) return name;
   }
   return '';
 }

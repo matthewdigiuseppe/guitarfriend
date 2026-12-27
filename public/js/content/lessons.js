@@ -9,6 +9,7 @@ import { ADV_FINGERS } from './advanced-fingers.js';
 import { ADV_STRUM } from './advanced-strum.js';
 import { ADV_FLAT } from './advanced-flat.js';
 import { ADV_LEAD } from './advanced-lead.js';
+import { ADV_BASS } from './advanced-bass.js';
 import { GUITAR_LICKS, BASS_LICKS } from './licks.js';
 
 const g = (bars, rest) => makeScore({ inst: 'guitar', bars, ...rest });
@@ -126,14 +127,16 @@ export const COURSES = [
   { id: 'licks', inst: 'guitar', short: 'Licks', name: 'Scale licks', act: 'licks', way: 'pick', say: 'licks', unit: 'licks', lessons: GUITAR_LICKS,
     about: 'One short lick for each of six scales, two bars long. They all move to other keys.',
     hard: 'All eight scales from the neck, turned into music: both thirds, swing lines, blues triplets, bends, a pedal note, groups of five, wide skips and three-note-per-string slurs. Most move to any key.' },
-  { id: 'bass', inst: 'bass', short: 'Lessons', name: 'Bass', act: 'bass', way: null, say: 'bass lessons', lessons: BASS_COURSE, about: '' },
+  { id: 'bass', inst: 'bass', short: 'Lessons', name: 'Bass', act: 'bass', way: null, say: 'bass lessons', lessons: plus(BASS_COURSE, ADV_BASS), about: '',
+    hard: 'For when the eight basics are easy. It starts with runs and a twelve-bar walk, then shuffle, octaves, ghost notes, one-finger soul bass, rakes, slap, tenths and a fiddle tune. The last lesson is a twelve-bar solo with all of it.' },
   { id: 'bass-licks', inst: 'bass', short: 'Licks', name: 'Bass licks', act: 'bass', way: null, say: 'licks', unit: 'licks', lessons: BASS_LICKS,
-    about: 'Short tunes made from scales, easiest first. Pick any one and loop it.' },
+    about: 'Short tunes made from scales, easiest first. Pick any one and loop it.',
+    hard: 'All eight scales from the neck, at working speed: groups of four, broken thirds, ghosts, hammers and pull-offs, triplets. No open strings, so every one moves to other keys.' },
 ];
 export const coursesFor = (inst) => COURSES.filter((c) => c.inst === inst);
 /** The course being followed: the chosen one if it suits the instrument, otherwise that instrument's first. */
 export const courseFor = (inst, id) => COURSES.find((c) => c.inst === inst && c.id === id) ?? COURSES.find((c) => c.inst === inst);
-/** One level of a course. Courses without advanced lessons, such as bass, have only the one. */
+/** One level of a course. A course without advanced lessons has only the one. */
 export const courseAt = (course, level) => {
   if (!course.hard) return { ...course, level: null };
   const hard = level === 'advanced';

@@ -31,7 +31,9 @@ function start(kept) {
     neckState: { root: 'G', scale: 'major pentatonic', labels: 'names', bpm: 84 }, theoryState: { key: 'G', prog: '1 4 1 5' },
     view: null, name: '', back: [],
   };
-  Object.defineProperty(app, 'course', { get: () => courseAt(courseFor(app.inst, store.data.settings[app.inst === 'bass' ? 'bassCourse' : 'course']), store.data.settings.level) });
+  const own = (what) => (app.inst === 'bass' ? { course: 'bassCourse', level: 'bassLevel' }[what] : what); // each instrument has its own course and level
+  Object.defineProperty(app, 'level', { get: () => store.data.settings[own('level')] });
+  Object.defineProperty(app, 'course', { get: () => courseAt(courseFor(app.inst, store.data.settings[own('course')]), app.level) });
   if (kept?.neck) Object.assign(app.neckState, kept.neck);
   if (kept?.theory) Object.assign(app.theoryState, kept.theory);
 
@@ -79,13 +81,12 @@ function start(kept) {
   app.setCourse = (id) => {
     const c = COURSES.find((x) => x.id === id); if (!c) return;
     if (c.inst !== app.inst) app.setInstrument(c.inst);
-    store.setting({ [c.inst === 'bass' ? 'bassCourse' : 'course']: id });
+    store.setting({ [own('course')]: id });
     if (app.name === 'today') { app.view.redraw(); drawHints(); } else app.go('today');
   };
 
   app.setLevel = (level) => {
-    if (app.inst === 'bass') return app.say('Harder lessons are for guitar. Say “guitar” first.');
-    store.setting({ level });
+    store.setting({ [own('level')]: level });
     if (app.name === 'today') { app.view.redraw(); drawHints(); } else app.go('today');
     return app.say(level === 'advanced' ? `Advanced ${app.course.name.toLowerCase()}. ${count()}.` : `Basics. ${count()}.`);
   };
@@ -143,11 +144,12 @@ function start(kept) {
       case 'next': return app.block ? nextBlock(1) : app.name === 'practice' ? nextItem(1) : app.startSession();
       case 'back': return app.block && app.block.index > 0 ? nextBlock(-1) : app.go(app.name === 'practice' ? (VIEWS[app.from] ? app.from : 'today') : 'today');
       case 'course': app.setCourse(c.course === 'licks' && app.inst === 'bass' ? 'bass-licks' : c.course); return app.say(`${app.course.name}. ${count()}.`);
-      case 'lick': { const list = coursesFor(app.inst).find((x) => x.unit === 'licks'); const all = courseAt(list, store.data.settings.level).lessons; const l = all[c.n - 1]; return l ? app.open(l.id) : app.say(`There are ${all.length} licks here.`); }
+      case 'lick': { const list = coursesFor(app.inst).find((x) => x.unit === 'licks'); const all = courseAt(list, app.level).lessons; const l = all[c.n - 1]; return l ? app.open(l.id) : app.say(`There are ${all.length} licks here.`); }
       case 'nextKey': return app.toast('Open a lick first, then ask for the next key.');
       case 'level': return app.setLevel(c.level);
       case 'rate': return app.course.level === 'basics' && c.grade === 'easy' ? app.setLevel('advanced') : app.toast('Rate a run on the practice screen. Open a song or a lesson first.');
       case 'lesson': { const l = app.course.lessons[c.n - 1]; return l ? app.open(l.id) : app.say(`This course has ${count()}.`); }
+      case 'paste': app.go('songs'); return app.view.bring();
       case 'way': return app.toast('Open a song first, then say how you want to play it.');
       case 'instrument': app.setInstrument(c.inst); return app.say(c.inst === 'bass' ? 'Bass it is.' : 'Back to guitar.');
       case 'chord': return app.showChord(c.name);

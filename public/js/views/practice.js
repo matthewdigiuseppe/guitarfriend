@@ -119,7 +119,7 @@ export function practiceView(app, item, block) {
   function drawPips() { const p = progress(); fill(pips, [0, 1, 2].map((i) => h('i', { class: i < p.streak ? 'on' : '' }))); pips.setAttribute('aria-label', `${p.streak} of 3 clean runs in a row`); goal.textContent = isLearned(p, item) ? `Full speed is ${item.goal}, and you are there` : `Working speed ${p.bpm}, full speed ${item.goal}`; }
   const goal = h('span', { class: 'goal' });
   const rating = h('div', { class: 'rating' }, h('div', { class: 'rate-q' }, h('strong', {}, 'How was that run?'), h('span', { class: 'streak' }, pips, goal)),
-    h('div', { class: 'rate-b' }, [['easy', 'Too easy'], ['clean', 'Clean'], ['shaky', 'Shaky'], ['lost', 'Lost it']].map(([m, t]) => h('button', { type: 'button', id: `rate-${m}`, onclick: () => rate(m) }, t))), item.course && inst === 'guitar' && h('button', { type: 'button', class: 'quiet', id: 'known', onclick: () => app.known() }, 'I know this one'), verdict);
+    h('div', { class: 'rate-b' }, [['easy', 'Too easy'], ['clean', 'Clean'], ['shaky', 'Shaky'], ['lost', 'Lost it']].map(([m, t]) => h('button', { type: 'button', id: `rate-${m}`, onclick: () => rate(m) }, t))), item.course && (inst === 'guitar' || item.adv) && h('button', { type: 'button', class: 'quiet', id: 'known', onclick: () => app.known() }, 'I know this one'), verdict);
 
   // --- coach words ---
   const tip = explain(score);
@@ -130,7 +130,8 @@ export function practiceView(app, item, block) {
   })[score.hand];
   const every = score.bars.flatMap((b) => b.notes);
   const slurs = ['h', 'p', 'b', 'r'].filter((t) => every.some((n) => n.tech === t));
-  const signs = [reading, inst === 'guitar' && slurs.length > 0 && `Where notes sit close together, words shrink to letters: ${slurs.map((t) => ({ h: 'h is hammer', p: 'p is pull', b: 'b2 is a bend of two frets', r: 'r is release' })[t]).join(', ')}.`, every.some((n) => n.tech === 'o') && '“harm” is a harmonic: touch the string twelve frets above the one you are holding.', every.some((n) => n.tech === 'r') && '“release” lets the bend back down without picking again.', every.some((n) => n.l === 'T') && 'T is your left thumb, hooked over the top of the neck.', item.lick && 'On the neck, the pale dots without a number are the rest of the scale.'].filter(Boolean).join(' ');
+  const thumbed = inst === 'bass' && every.some((n) => n.r === 'p'); const others = [['i', 'index'], ['m', 'middle']].filter(([r]) => every.some((n) => n.r === r)).map(([r, w]) => `${r} is the ${w} finger`);
+  const signs = [reading, thumbed && `Under the notes, ${['p is the thumb', ...others].join(', ').replace(/, ([^,]*)$/, ' and $1')}.`, inst === 'bass' && every.some((n) => n.tech === 'x') && 'x is a dead note: a click with no pitch.', (inst === 'guitar' || item.adv) && slurs.length > 0 && `Where notes sit close together, words shrink to letters: ${slurs.map((t) => ({ h: 'h is hammer', p: 'p is pull', b: 'b2 is a bend of two frets', r: 'r is release' })[t]).join(', ')}.`, every.some((n) => n.tech === 'o') && '“harm” is a harmonic: touch the string twelve frets above the one you are holding.', every.some((n) => n.tech === 'r') && '“release” lets the bend back down without picking again.', every.some((n) => n.l === 'T') && 'T is your left thumb, hooked over the top of the neck.', item.lick && 'On the neck, the pale dots without a number are the rest of the scale.'].filter(Boolean).join(' ');
   // A pasted tab can go to Claude for its rhythm now, or again with a hint.
   const pasted = item.song?.kind === 'tab' && item.song.text && app.coach.provider ? item.song : null;
   const hint = h('input', { id: 'rhythm-hint', type: 'text', maxlength: 300, placeholder: 'It’s a slow shuffle, bar 1 is a pickup', autocomplete: 'off' });

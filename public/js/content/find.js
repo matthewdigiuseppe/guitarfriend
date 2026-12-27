@@ -7,6 +7,7 @@ import { COURSES } from './lessons.js';
 import { inKey, inWords, keysOf } from './licks.js';
 import { pickProgression, bassLine } from '../music/score.js';
 import { STRUMS, strumProgression } from '../music/strum.js';
+import { swung } from './write.js';
 
 export const WAYS = { fingers: 'Fingerpicked', strum: 'Strummed', pick: 'Melody with a pick' };
 const withWay = (id, way) => (way && way !== 'fingers' ? `${id}--${way}` : id);
@@ -17,8 +18,10 @@ export const songRef = (song, course) => withWay('s-' + song.id, course.inst ===
 const bestWay = (ways, want) => (ways.includes(want) ? want : want === 'fingers' && ways.includes('pick') ? 'pick' : ways[0]);
 
 /** Who plays along. A single line needs chords under it as well as a bass; a guitar part with its own chords only needs the bass. */
-export function bandFor(chords, { inst, hand = 'fingers', beats = 4, bpm, title }) {
+export function bandFor(chords, { inst, hand = 'fingers', beats = 4, bpm, title, comp, swing = false }) {
   const o = { beats, bpm, title };
+  if (inst === 'bass' && comp === null) return []; // the bass plays the chords itself
+  if (inst === 'bass' && comp) { const guitar = strumProgression(chords, { pattern: comp, bpm, title }); return [swing ? swung(guitar) : guitar]; }
   if (inst === 'bass') return [pickProgression(chords.map((c) => (Array.isArray(c) ? c[0] : c)), { pattern: 'answer', ...o })];
   const bass = bassLine(chords, o);
   return hand === 'pick' || hand === 'hybrid' ? [bass, strumProgression(chords, { pattern: beats === 3 ? 'waltz' : 'boom', bpm, title })] : [bass];
@@ -32,7 +35,7 @@ export function findLesson(ref, inst) {
   if (!course) return null;
   const written = course.lessons.find((l) => l.id === id); const isLick = course.unit === 'licks';
   const lesson = isLick ? inWords((root && inKey(written, root)) || written) : written; const { score } = lesson;
-  const band = score.bars.every((b) => b.chord) ? bandFor(chordsOf(score), { inst, hand: score.hand, beats: score.beats, bpm: lesson.goal, title: lesson.title }) : [];
+  const band = score.bars.every((b) => b.chord) ? bandFor(chordsOf(score), { inst, hand: score.hand, beats: score.beats, bpm: lesson.goal, title: lesson.title, comp: lesson.comp, swing: score.swing }) : [];
   return { ...lesson, built: true, band, course: course.id, ...(isLick ? { lick: true, ref, keys: keysOf(written) } : {}) };
 }
 

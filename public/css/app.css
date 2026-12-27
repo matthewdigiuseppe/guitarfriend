@@ -147,7 +147,7 @@ select{width:auto;padding-right:8px;max-width:100%}
 .song{flex:1;display:grid;text-align:left;padding:13px 0;border-radius:0}.song strong{font-size:20px;font-weight:700;font-stretch:90%}.song span{color:var(--soft);font-size:15.5px}
 .song:hover strong,.lessons button:hover .lt{text-decoration:underline 2px;text-underline-offset:4px}
 .field{display:grid;gap:4px;font-size:15px;flex:1 1 170px}.field>span{font-weight:650}.field.short{flex:0 1 100px}.field select{width:100%}
-.import>.field,.compose>.field{flex:none}.fields{display:flex;flex-wrap:wrap;gap:12px}textarea{font:15px/1.4 ui-monospace,Menlo,Consolas,monospace;resize:vertical;white-space:pre;overflow-x:auto}
+#bring-own{scroll-margin-top:16px;outline:0}.import>.field,.compose>.field{flex:none}.fields{display:flex;flex-wrap:wrap;gap:12px}textarea{font:15px/1.4 ui-monospace,Menlo,Consolas,monospace;resize:vertical;white-space:pre;overflow-x:auto}
 .sites{display:flex;flex-wrap:wrap;gap:4px 20px}.sites a{display:inline-grid;align-items:center;min-height:44px;font-weight:650;color:var(--thumb);text-underline-offset:4px}
 .report{font-size:16px}.report:empty{display:none}.compose{display:grid;gap:12px;padding-top:20px;border-top:1.5px solid var(--line)}.compose>button{justify-self:start}.import>.row{margin-top:0}.words .compose{margin-top:22px}
 

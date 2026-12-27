@@ -9,10 +9,10 @@ A hands-free practice partner for country guitar, with a bass mode.
 | Flatpicking | 10 lessons: alternate picking, the G run, Carter style, crosspicking, fiddle tunes | 9 lessons: five whole fiddle tunes, open strings up the neck, down-down-up crosspicking, an eight-bar break |
 | Country lead | 11 lessons: pentatonic, chord tones, slides, bends, sixths, chicken picking, a solo | 8 lessons: banjo rolls, cascades, chromatic double-stops, bends with a release, enclosures, a sixteen-bar solo |
 | Scale licks | 6 licks: major and minor pentatonic, country, blues, mixolydian, major | 14 licks: both thirds, three-octave runs, groups of five, string skipping, broken thirds, pedal notes, bends on three strings, legato in sixes |
-| Bass | 8 lessons: roots to walking lines | |
-| Bass licks | 10 licks from eight scales, easiest first, ending with a fill in bar four | |
+| Bass | 8 lessons: roots to walking lines | 12 lessons: chromatic runs, a twelve-bar walk, Texas shuffle, octaves, ghost notes, one-finger soul lines, raking, slap, tenths, two chords to the bar, a fiddle tune, a solo |
+| Bass licks | 10 licks from eight scales, easiest first, ending with a fill in bar four | 8 licks: sevenths, groups of four, broken thirds, box shapes with gaps, triplet blues, legato runs |
 
-Guitar opens on Advanced. The switch is on the Today screen, or say "basics" or "harder".
+Guitar opens on Advanced and bass on Basics. Each remembers its own level. The switch is on the Today screen, or say "basics" or "harder".
 
 - Tab slides along fixed strings at the tempo of the tune. Change the speed by knob, button, arrow keys or voice.
 - Finger positions for both hands, worked out by code. Ask for easier ones.
@@ -20,7 +20,7 @@ Guitar opens on Advanced. The switch is on the Today screen, or say "basics" or 
 - A short daily plan: one new thing, a scale lick or something due for review, the new thing again, then a tune. Lessons due in your other courses come back for review.
 - Tempo that follows how you play: a clean run at a higher speed counts at that speed, "too easy" jumps ahead, and "I know this one" skips the lesson.
 - Songs in more than one style: fingerpicked, strummed, or the melody with a pick.
-- Paste a tab or chord sheet and play along. Claude can work out the rhythm that plain tab leaves out.
+- Paste a tab or chord sheet, or open one saved as a text file, and play along. It's under Songs: press "Paste or open a tab". PDFs, pictures and Guitar Pro files can't be read. Claude can work out the rhythm that plain tab leaves out.
 - Scales on the neck with a backing band, chord families, Nashville numbers.
 - Tuner and timing check.
 - A coach (Claude) that answers questions and writes practice pieces.
@@ -49,12 +49,13 @@ Everything except the coach works without signing in. The coach uses your Claude
 
 Chrome on a computer or Android works best. Firefox has no speech recognition. The page must be on `https` or `localhost`. Chrome sends audio to Google to recognise it. Typing the same commands always works: press the keyboard button in the bottom bar.
 
-Say "help" for the list. Some to start with: "play", "slower", "half speed", "loop bars 2 to 4", "just the thumb", "clean", "too easy", "I know this one", "show me B flat minor", "jam in A", "bass mode". To change course: "strumming", "flatpicking", "lead guitar", "licks", "bass lessons". Inside a course: "lesson 6" or "lick 3". In a song: "strum it", "pick the melody".
+Say "help" for the list. Some to start with: "play", "slower", "half speed", "loop bars 2 to 4", "just the thumb", "clean", "too easy", "I know this one", "show me B flat minor", "jam in A", "bass mode". To change course: "strumming", "flatpicking", "lead guitar", "licks", "bass lessons". Inside a course: "lesson 6" or "lick 3". In a song: "strum it", "pick the melody". To bring your own: "paste a tab".
 
 ## Limits
 
 - It cannot hear whether you played the right notes. You grade each run.
 - The timing check needs single notes, one or two to the beat.
+- On bass, songs come with a simple root-and-five part at both levels. The harder bass writing is in the lessons and licks.
 - Pasted tab has no reliable rhythm. The app goes by the spacing, or asks Claude if it is connected. Both can be wrong, and you can switch between them.
 
 ## Code

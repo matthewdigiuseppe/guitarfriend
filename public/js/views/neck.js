@@ -28,7 +28,7 @@ export function neckView(app, arg = {}) {
   const licks = h('ol', { class: 'lessons', id: 'neck-licks' });
   /** Tunes made from the scale on screen, in the key on screen where the lick can move there. */
   function drawLicks() {
-    fill(licks, licksFor(inst, st.scale).map((l) => { const here = shiftTo(l, st.root) !== null; return h('li', {}, h('button', { type: 'button', onclick: () => app.open(here ? `${l.id}@${st.root}` : l.id) }, h('span', { class: 'lt' }, l.title), h('span', { class: 'lb' }, `in ${here ? st.root : l.key[0]}`))); }));
+    fill(licks, licksFor(inst, st.scale).filter((l) => inst === 'guitar' || app.level === 'advanced' || !l.adv).map((l) => { const here = shiftTo(l, st.root) !== null; return h('li', {}, h('button', { type: 'button', onclick: () => app.open(here ? `${l.id}@${st.root}` : l.id) }, h('span', { class: 'lt' }, l.title), h('span', { class: 'lb' }, `in ${here ? st.root : l.key[0]}`))); }));
   }
 
   function window_() {

@@ -50,9 +50,25 @@ The topics come from working players' columns. The notes were written for this a
 
 Tests check what software can check: that one left hand can hold every note, that notes fit the key or chord unless marked as passing, that chord diagrams match their names, and that each lesson contains the thing it is about. Nobody has played these arrangements on a real guitar as part of building the app.
 
+### Bass
+
+I read the linked pages in this table, except where it says otherwise. The lines were written for this app, apart from the fiddle tune.
+
+| Lessons | What the source says |
+|---|---|
+| Twelve-bar walk, two chords to the bar | [Yamaha](https://hub.yamaha.com/guitars/bass/how-to-construct-walking-basslines): start from roots and approach chord tones from a half or whole step above or below. Putting the approach note on beat four comes from summaries of [Dummies](https://www.dummies.com/article/academics-the-arts/music/instruments/bass-guitar/how-to-create-a-walking-bass-line-198174/), [MusicRadar](https://www.musicradar.com/how-to/how-to-play-walking-basslines) and [jazzguitar.be](https://www.jazzguitar.be/blog/walking-bass-lines/), which I did not open. |
+| One finger only | [MusicRadar, James Jamerson](https://www.musicradar.com/how-to/how-to-play-bass-like-james-jamerson): the index-finger "hook", raking across strings, chromatic lines and syncopation. |
+| Rake it | [No Treble](https://www.notreble.com/?p=116495): one finger, several strings in one motion, from the higher string to the lower. |
+| Ghosts | [TalkingBass](https://www.talkingbass.net/bass-technique-ghost-notes/): rest the fretting hand on the string to deaden it, then pluck. The warning about chiming at some frets is not from that page. |
+| Thumb and pop | [Premier Guitar](https://www.premierguitar.com/articles/22251-on-bass-slap-bass-getting-to-the-fundamentals): the bone on the side of the thumb, a turn of the wrist, the index finger under the string for the pop. |
+| Tenths | [Yamaha](https://hub.yamaha.com/guitars/bass/summer-school-how-to-play-chords-and-double-stops-on-bass/): root on the E string, third an octave up on the G string. The fret rule for major and minor follows from the tuning. |
+| Runs between everything | Summaries only, of [Bluegrass Unlimited](https://bluegrassunlimited.com/?p=25273) and [ArtistWorks](https://blog.artistworks.com/?p=4441). |
+
+The Texas shuffle, the octave line, the fiddle tune an octave down and the twelve-bar solo have no source behind them. Neither do the order, the tempos or the warnings about what goes wrong: those are my own judgement.
+
 ## Scale licks
 
-All 30 phrases were written for this app. What they are made of comes from teaching columns. I read these as search summaries, not the full pages, so follow the links before leaning on them.
+All 38 phrases were written for this app. What they are made of comes from teaching columns. I read these as search summaries, not the full pages, so follow the links before leaning on them.
 
 | Material | Source |
 |---|---|
