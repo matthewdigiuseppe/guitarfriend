@@ -1,0 +1,89 @@
+// Saved state. Local first, so the app opens instantly and works offline. Where the page is hosted with a
+// private per-person database, every item is also mirrored there so progress follows you between devices.
+const KEY = 'guitarfriend.v1';
+const empty = () => ({ settings: { inst: 'guitar', layout: 'moving', zoom: 0, hands: 'both', volume: 0.8, say: true, updatedAt: 0 }, progress: { guitar: {}, bass: {} }, songs: {}, timing: {}, session: { guitar: null, bass: null } });
+
+export class Store {
+  constructor(storage = safeStorage()) {
+    this.storage = storage;
+    this.data = empty();
+    this.listeners = new Set();
+    this.cloud = null;
+    try {
+      const saved = JSON.parse(storage?.getItem(KEY) ?? 'null');
+      if (saved) for (const k of Object.keys(this.data)) this.data[k] = { ...this.data[k], ...saved[k] };
+    } catch { /* unreadable save: start clean, do not overwrite until something changes */ }
+  }
+  on(fn) { this.listeners.add(fn); return () => this.listeners.delete(fn); }
+  write() { try { this.storage?.setItem(KEY, JSON.stringify(this.data)); } catch { /* storage full or blocked */ } }
+
+  setting(patch) { Object.assign(this.data.settings, patch, { updatedAt: Date.now() }); this.write(); this.push('settings', this.data.settings); }
+  setProgress(inst, id, p) { this.data.progress[inst][id] = p; this.write(); this.push(`p-${inst}-${id}`, p); }
+  addSong(song) { const s = { ...song, updatedAt: Date.now() }; this.data.songs[s.id] = s; this.write(); this.push(`song-${s.id}`, s); return s; }
+  removeSong(id) { const s = { id, removed: true, updatedAt: Date.now() }; this.data.songs[id] = s; this.write(); this.push(`song-${id}`, s); }
+  get songs() { return Object.values(this.data.songs).filter((s) => !s.removed).sort((a, b) => b.updatedAt - a.updatedAt); }
+  addTiming(t) { const id = String(t.at); this.data.timing[id] = { ...t, updatedAt: t.at }; this.write(); this.push(`time-${id}`, this.data.timing[id]); }
+  timings(inst) { return Object.values(this.data.timing).filter((t) => t.inst === inst).sort((a, b) => a.at - b.at); }
+  setSession(inst, s) { this.data.session[inst] = s; this.write(); }
+
+  items() {
+    const out = new Map([['settings', this.data.settings]]);
+    for (const inst of ['guitar', 'bass']) for (const [id, p] of Object.entries(this.data.progress[inst])) out.set(`p-${inst}-${id}`, p);
+    for (const [id, s] of Object.entries(this.data.songs)) out.set(`song-${id}`, s);
+    for (const [id, t] of Object.entries(this.data.timing)) out.set(`time-${id}`, t);
+    return out;
+  }
+  take(id, v) {
+    let m;
+    if (id === 'settings') Object.assign(this.data.settings, v);
+    else if ((m = /^p-(guitar|bass)-(.+)$/.exec(id))) this.data.progress[m[1]][m[2]] = v;
+    else if ((m = /^song-(.+)$/.exec(id))) this.data.songs[m[1]] = v;
+    else if ((m = /^time-(.+)$/.exec(id))) this.data.timing[m[1]] = v;
+  }
+  /** cloud: { read(): Promise<Map|null>, write(id, value) }. Newest copy of each item wins; nothing is written before a real read. */
+  async connect(cloud) {
+    const remote = await cloud.read();
+    if (!remote) return false;
+    const mine = this.items();
+    let changed = false;
+    for (const [id, v] of remote) if ((v.updatedAt ?? 0) > (mine.get(id)?.updatedAt ?? 0)) { this.take(id, v); changed = true; }
+    this.cloud = cloud;
+    for (const [id, v] of mine) if ((v.updatedAt ?? 0) > (remote.get(id)?.updatedAt ?? 0)) this.push(id, v);
+    if (changed) { this.write(); for (const fn of this.listeners) fn(); }
+    return true;
+  }
+  push(id, v) {
+    if (!this.cloud) return;
+    this.queue ??= new Map();
+    this.queue.set(id, v);
+    if (!this.flushing) this.flushing = this.flush();
+  }
+  async flush() {
+    await new Promise((r) => setTimeout(r, 600));
+    while (this.queue.size) {
+      const [id, v] = this.queue.entries().next().value;
+      this.queue.delete(id);
+      try { await this.cloud.write(id, JSON.parse(JSON.stringify(v))); } catch { /* the local copy stands; the next visit retries */ }
+    }
+    this.flushing = null;
+  }
+}
+function safeStorage() { try { return globalThis.localStorage ?? null; } catch { return null; } }
+
+/** Private per-person documents on a hosted page. */
+export async function hostedCloud() {
+  const claude = globalThis.claude;
+  if (!claude?.use) return null;
+  const [db, user] = await Promise.all([claude.use('db'), claude.use('user')]);
+  const id = db && user ? await user.id() : null;
+  if (!id) return null;
+  const col = db.collection(`data/users/${id}`);
+  return {
+    async read() {
+      const snap = await col.get();
+      if (snap.metadata?.fromCache) return null;
+      return new Map(snap.docs.map((d) => [d.id, d.data()]));
+    },
+    write: (key, value) => db.doc(`data/users/${id}/${key}`).set(value),
+  };
+}

@@ -1,0 +1,146 @@
+// The score model shared by lessons, songs, imported tabs and the player.
+// score = { id, title, inst, tuning, beats, bpm, bars: [{ chord, notes: [{ t, d, s, f, r?, l?, tech? }] }] }
+//   t: beat inside the bar, d: length in beats, s: string (1 = thinnest), f: fret
+//   r: picking finger p i m a, l: fretting finger 1-4, tech: h p / \ x or 'mute'
+import { TUNINGS, pitchAt } from './theory.js';
+import { chordShape, thumbStrings } from './shapes.js';
+
+export function makeScore(o) {
+  const inst = o.inst ?? 'guitar';
+  return { beats: 4, bpm: 80, tuning: TUNINGS[inst], ...o, inst, bars: o.bars.map((b) => ({ chord: b.chord ?? null, notes: [...b.notes].sort((x, y) => x.t - y.t || y.s - x.s) })) };
+}
+
+export const PATTERNS = {
+  thumb: { name: 'Thumb only', treble: [] },
+  pinch: { name: 'Pinch on one', treble: [[0, 'hi']] },
+  answer: { name: 'Pinch and answer', treble: [[0, 'hi'], [1.5, 'mid']] },
+  travis: { name: 'Travis roll', treble: [[0, 'hi'], [1.5, 'mid'], [2.5, 'hi'], [3.5, 'mid']] },
+  rolling: { name: 'Rolling, no pinch', treble: [[0.5, 'mid'], [1.5, 'hi'], [2.5, 'mid'], [3.5, 'hi']] },
+  busy: { name: 'Busy porch', treble: [[0, 'hi'], [0.5, 'lo'], [1.5, 'mid'], [2.5, 'hi'], [3.5, 'mid']] },
+};
+
+/** One bar of alternating-bass picking over a chord. */
+export function pickBar(chord, pattern = 'travis', beats = 4, mute = false) {
+  const shape = chordShape(chord);
+  const thumb = thumbStrings(chord);
+  if (!shape || !thumb) return { chord, notes: [] };
+  const notes = [];
+  const thumbOnThree = thumb.some((n) => n.s === 3);
+  const treble = { hi: 1, mid: 2, lo: thumbOnThree ? 2 : 3 };
+  const put = (t, which) => {
+    const s = treble[which];
+    const f = shape.frets[s - 1];
+    if (f !== null) notes.push({ t, d: 0.5, s, f });
+  };
+  if (beats === 3) {
+    notes.push({ t: 0, d: 1, ...thumb[0], voice: 'p' });
+    if (pattern !== 'thumb') for (const t of [1, 2]) { put(t, 'mid'); put(t, 'hi'); }
+    else notes.push({ t: 1, d: 1, ...thumb[1], voice: 'p' }, { t: 2, d: 1, ...thumb[1], voice: 'p' });
+  } else {
+    for (let b = 0; b < beats; b++) notes.push({ t: b, d: 1, ...thumb[b % 4], voice: 'p', ...(mute ? { tech: 'mute' } : {}) });
+    for (const [t, which] of PATTERNS[pattern].treble) if (t < beats) put(t, which);
+  }
+  return { chord, notes };
+}
+
+export function pickProgression(chords, { pattern = 'travis', beats = 4, bpm = 80, mute = false, ...rest } = {}) {
+  return makeScore({ inst: 'guitar', beats, bpm, ...rest, bars: chords.map((c) => pickBar(c, pattern, beats, mute)) });
+}
+
+/**
+ * Put a melody on the top strings over a steady alternating thumb.
+ * melody: [[midi | null, beats], ...] starting at beat 0 of the first bar. chords: one per bar, or [a, b] for a split bar.
+ */
+export function arrangeMelody({ melody, chords, beats = 4, thumb = true, ...rest }) {
+  const open = TUNINGS.guitar;
+  const bars = chords.map((c) => ({ chord: Array.isArray(c) ? c.join(' ') : c, chords: Array.isArray(c) ? c : [c], notes: [] }));
+  const chordAt = (bar, t) => {
+    const cs = bars[bar].chords;
+    return cs[Math.min(cs.length - 1, Math.floor((t / beats) * cs.length))];
+  };
+  let at = 0;
+  for (const [midi, len] of melody) {
+    const bar = Math.floor(at / beats + 1e-9);
+    const t = at - bar * beats;
+    at += len;
+    if (midi === null || !bars[bar]) continue;
+    const shape = chordShape(chordAt(bar, t));
+    let best = null;
+    for (const s of [1, 2, 3]) {
+      const f = midi - open[s - 1];
+      if (f < 0 || f > 7) continue;
+      const cost = (shape.frets[s - 1] === f ? 0 : 1) + f * 0.35;
+      if (!best || cost < best.cost) best = { cost, s, f };
+    }
+    if (!best) throw new Error(`Melody note ${midi} does not fit the top three strings`);
+    bars[bar].notes.push({ t, d: Math.min(len, 2), s: best.s, f: best.f, voice: 'melody' });
+  }
+  if (thumb) {
+    const started = bars.findIndex((b) => b.notes.length);
+    bars.forEach((bar, i) => {
+      const first = i === started && bar.notes[0]?.t > 0 ? beats : 0; // stay silent through a pickup bar
+      for (let b = first; b < beats; b++) {
+        if (beats === 3 && b > 0) continue;
+        const walk = thumbStrings(chordAt(i, b));
+        const split = bar.chords.length > 1;
+        const n = walk[split ? b % 2 : b % 4];
+        const clash = bar.notes.some((m) => m.s === n.s && m.t < b + 1 && m.t + m.d > b);
+        const alt = clash ? walk.find((w) => w.s > n.s) ?? null : n;
+        if (alt) bar.notes.push({ t: b, d: 1, s: alt.s, f: alt.f, voice: 'p' });
+      }
+      if (beats === 3) {
+        const shape = chordShape(bar.chords[0]);
+        for (const t of [1, 2]) {
+          const busy = bar.notes.some((m) => m.voice === 'melody' && m.t <= t + 0.5 && m.t >= t);
+          if (first || busy) continue;
+          const s = [3, 2].find((x) => shape.frets[x - 1] !== null && !bar.notes.some((m) => m.s === x));
+          if (s) bar.notes.push({ t, d: 1, s, f: shape.frets[s - 1] });
+        }
+      }
+    });
+  }
+  return makeScore({ inst: 'guitar', beats, ...rest, bars });
+}
+
+const BASS = TUNINGS.bass;
+/** Lowest comfortable place for a pitch class on the bass, within the first five frets. */
+export function bassSpot(pc, prefer = 0) {
+  const spots = [];
+  for (const s of [4, 3, 2, 1]) for (let f = 0; f <= 5; f++) if ((BASS[s - 1] + f) % 12 === pc) spots.push({ s, f });
+  return spots[Math.min(prefer, spots.length - 1)];
+}
+
+/** Country two-beat: root on one, fifth on three. Works for 4/4 and, as root-only, for waltz time. */
+export function bassLine(chords, { beats = 4, bpm = 80, style = 'two', ...rest } = {}) {
+  const bars = chords.map((c) => {
+    const names = Array.isArray(c) ? c : [c];
+    const span = beats / names.length;
+    const notes = [];
+    names.forEach((name, i) => {
+      const shape = chordShape(name);
+      const thumb = shape && thumbStrings(name);
+      if (!thumb) return;
+      const rootPc = (TUNINGS.guitar[thumb[0].s - 1] + thumb[0].f) % 12;
+      const root = bassSpot(rootPc);
+      const rootMidi = pitchAt(BASS, root.s, root.f);
+      // The fifth sits one string over and two frets up; on the thinnest string drop to the one below.
+      const five = root.s > 1 ? { s: root.s - 1, f: root.f + 2 } : { s: root.s + 1, f: root.f };
+      const t0 = i * span;
+      if (style === 'four') for (let b = 0; b < span; b++) notes.push({ t: t0 + b, d: 1, ...(b % 4 < 2 ? root : five) });
+      else if (beats === 3) notes.push({ t: t0, d: 2, ...root });
+      else {
+        notes.push({ t: t0, d: Math.min(2, span), ...root });
+        if (span >= 4) notes.push({ t: t0 + 2, d: 2, ...five });
+      }
+      void rootMidi;
+    });
+    return { chord: names.join(' '), notes };
+  });
+  return makeScore({ inst: 'bass', beats, bpm, ...rest, bars });
+}
+
+export const scoreBeats = (score) => score.bars.length * score.beats;
+export const noteMidi = (score, n) => pitchAt(score.tuning, n.s, n.f);
+export function flatNotes(score) {
+  return score.bars.flatMap((b, i) => b.notes.map((n) => ({ ...n, bar: i, at: i * score.beats + n.t, ref: n })));
+}

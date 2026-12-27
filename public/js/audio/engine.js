@@ -1,0 +1,208 @@
+// Web Audio output and the transport clock.
+import { renderPluck, renderDrum } from './synth.js';
+import { midiToFreq } from '../music/theory.js';
+import { flatNotes, noteMidi, scoreBeats } from '../music/score.js';
+
+export class Engine {
+  constructor() { this.cache = new Map(); this.strings = new Map(); this.volume = 0.8; }
+  get ctx() {
+    if (!this._ctx) {
+      const Ctx = globalThis.AudioContext ?? globalThis.webkitAudioContext;
+      const ctx = new Ctx({ latencyHint: 'interactive' });
+      this._ctx = ctx;
+      this.master = ctx.createGain();
+      this.master.gain.value = this.volume;
+      const body = ctx.createBiquadFilter(); body.type = 'peaking'; body.frequency.value = 190; body.Q.value = 0.9; body.gain.value = 3.5;
+      const air = ctx.createBiquadFilter(); air.type = 'highshelf'; air.frequency.value = 5200; air.gain.value = -5;
+      const comp = ctx.createDynamicsCompressor(); comp.threshold.value = -16; comp.ratio.value = 3;
+      this.bus = body;
+      body.connect(air); air.connect(comp); comp.connect(this.master); this.master.connect(ctx.destination);
+    }
+    return this._ctx;
+  }
+  async wake() { if (this.ctx.state !== 'running') await this.ctx.resume(); }
+  setVolume(v) { this.volume = v; if (this._ctx) this.master.gain.setTargetAtTime(v, this._ctx.currentTime, 0.02); }
+  get now() { return this.ctx.currentTime; }
+  /** The moment currently leaving the speaker, which is what the eyes should follow. */
+  get heard() { return this.ctx.currentTime - Math.min(0.25, this.ctx.outputLatency || this.ctx.baseLatency || 0); }
+
+  buffer(key, make) {
+    let b = this.cache.get(key);
+    if (!b) {
+      const data = make(this.ctx.sampleRate);
+      b = this.ctx.createBuffer(1, data.length, this.ctx.sampleRate);
+      b.copyToChannel(data, 0);
+      this.cache.set(key, b);
+    }
+    return b;
+  }
+  prepare(score) {
+    for (const n of flatNotes(score)) this.note(noteMidi(score, n), score.inst, n.tech);
+  }
+  note(midi, inst, tech) {
+    const tone = tech === 'mute' ? 'mute' : tech === 'x' ? 'dead' : 'open';
+    return this.buffer(`${inst}${midi}${tone}`, (sr) => renderPluck(midiToFreq(midi), sr, { tone, dark: inst === 'bass' ? 0.62 : midi < 55 ? 0.42 : 0.3, seconds: tone === 'open' ? 3 : 0.9, seed: midi + 3 }));
+  }
+  /** voice identifies the physical string, so a new note stops the old one the way a real string does. */
+  pluck(midi, when = 0, { gain = 0.5, inst = 'guitar', tech = null, voice = null, hold = null } = {}) {
+    const ctx = this.ctx;
+    const at = Math.max(when, ctx.currentTime);
+    const src = ctx.createBufferSource();
+    src.buffer = this.note(midi, inst, tech);
+    const g = ctx.createGain();
+    // Hammer-ons and pull-offs have no pick attack.
+    const soft = tech === 'h' || tech === 'p' || tech === '/' || tech === '\\';
+    g.gain.setValueAtTime(soft ? 0.0001 : gain, at);
+    if (soft) g.gain.exponentialRampToValueAtTime(gain * 0.75, at + 0.018);
+    src.connect(g); g.connect(this.bus);
+    src.start(at);
+    if (voice) {
+      const old = this.strings.get(voice);
+      if (old) { old.gain.cancelScheduledValues(at); old.gain.setTargetAtTime(0, at, 0.012); }
+      this.strings.set(voice, g);
+    }
+    if (hold) g.gain.setTargetAtTime(0, at + hold, 0.045);
+    return at;
+  }
+  drum(kind, when, gain) {
+    const src = this.ctx.createBufferSource();
+    src.buffer = this.buffer('drum' + kind, (sr) => renderDrum(kind, sr));
+    const g = this.ctx.createGain(); g.gain.value = gain;
+    src.connect(g); g.connect(this.master);
+    src.start(Math.max(when, this.ctx.currentTime));
+  }
+  hush() {
+    const t = this.ctx.currentTime;
+    for (const g of this.strings.values()) { g.gain.cancelScheduledValues(t); g.gain.setTargetAtTime(0, t, 0.03); }
+    this.strings.clear();
+  }
+}
+
+const AHEAD = 0.14;
+/** Plays a score with its band. Beats are positions in the score; the loop wraps them. */
+export class Player {
+  constructor(engine) {
+    this.engine = engine;
+    this.mix = { thumb: true, finger: true, band: false, click: true, countIn: true };
+    this.bpm = 80; this.playing = false; this.listeners = new Set();
+    this.score = null; this.band = []; this.loop = [0, 1]; this.cursor = 0; this.slices = []; this.rest = 0; this.lap = 0;
+  }
+  on(fn) { this.listeners.add(fn); return () => this.listeners.delete(fn); }
+  emit(type, data = {}) { for (const fn of this.listeners) fn({ type, ...data }); }
+
+  load(score, band = []) {
+    this.stop();
+    this.score = score; this.band = band;
+    this.notes = flatNotes(score);
+    this.bandNotes = band.flatMap((b, i) => flatNotes(b).map((n) => ({ ...n, src: b, idx: i })));
+    this.loop = [0, scoreBeats(score)];
+    this.looped = false;
+    this.rest = 0;
+    this.emit('load');
+  }
+  setLoop(fromBar, toBar) {
+    const total = this.score.bars.length;
+    const was = this.playing;
+    if (fromBar === null) { this.loop = [0, scoreBeats(this.score)]; this.looped = false; }
+    else {
+      const a = Math.min(Math.max(0, fromBar), total - 1); const b = Math.min(Math.max(a, toBar), total - 1);
+      this.loop = [a * this.score.beats, (b + 1) * this.score.beats]; this.looped = true;
+    }
+    if (was) this.stop();
+    if (this.rest < this.loop[0] || this.rest >= this.loop[1]) this.rest = this.loop[0];
+    this.emit('loop');
+    if (was) this.play();
+  }
+  setBpm(bpm) {
+    this.bpm = Math.min(240, Math.max(30, Math.round(bpm)));
+    this.emit('tempo');
+  }
+  seek(beat) {
+    if (this.playing) return;
+    this.rest = Math.min(this.loop[1] - 0.01, Math.max(this.loop[0], beat));
+    this.emit('seek');
+  }
+
+  async play({ from = null, silentAfter = null } = {}) {
+    if (this.playing || !this.score) return;
+    this.playing = true;
+    try { await this.engine.wake(); } catch { this.playing = false; this.emit('blocked'); return; }
+    if (!this.playing) return;
+    this.engine.prepare(this.score);
+    for (const b of this.band) this.engine.prepare(b);
+    if (from !== null) this.rest = from;
+    const lead = this.mix.countIn ? this.score.beats : 0;
+    this.cursor = this.rest - lead; this.gate = this.rest; this.lap = 0; this.silentAfter = silentAfter;
+    this.clock = this.engine.now + 0.12;
+    this.slices = [];
+    this.timer = setInterval(() => this.fill(), 25);
+    this.fill();
+    this.emit('play');
+  }
+  stop() {
+    if (!this.playing) return;
+    const at = this.position().beat;
+    this.playing = false;
+    clearInterval(this.timer);
+    this.engine.hush();
+    this.rest = this.score ? Math.min(this.loop[1], Math.max(this.loop[0], Math.floor(at / this.score.beats) * this.score.beats)) : 0;
+    if (this.rest >= this.loop[1]) this.rest = this.loop[0];
+    this.emit('stop', { laps: this.lap });
+  }
+  toggle() { return this.playing ? this.stop() : this.play(); }
+  restart() { const was = this.playing; this.stop(); this.rest = this.loop[0]; this.emit('seek'); return was || true ? this.play() : null; }
+
+  fill() {
+    const step = 0.25;
+    while (this.playing && this.clock < this.engine.now + AHEAD) {
+      const b0 = this.cursor;
+      const end = b0 < this.gate ? this.gate : this.loop[1];
+      const b1 = Math.min(end, (Math.floor(b0 / step + 1e-6) + 1) * step);
+      const spb = 60 / this.bpm;
+      this.schedule(b0, b1, this.clock, spb);
+      this.slices.push({ t0: this.clock, t1: this.clock + (b1 - b0) * spb, b0, spb, lap: this.lap });
+      if (this.slices.length > 60) this.slices.splice(0, 20);
+      this.clock += (b1 - b0) * spb;
+      this.cursor = b1;
+      if (b1 >= this.loop[1] - 1e-6) {
+        this.lap++; this.cursor = this.loop[0]; this.gate = this.loop[0];
+        this.emit('lap', { lap: this.lap });
+      }
+    }
+  }
+  schedule(b0, b1, t0, spb) {
+    const { engine: e, mix, score } = this;
+    const inside = (at) => at >= b0 - 1e-6 && at < b1 - 1e-6;
+    const when = (at) => t0 + (at - b0) * spb;
+    const counting = b0 < this.gate - 1e-6;
+    const beat = Math.ceil(b0 - 1e-6);
+    if (inside(beat)) {
+      const down = ((beat % score.beats) + score.beats) % score.beats === 0;
+      if (counting || mix.click) e.drum(down ? 'clickHi' : 'click', when(beat), counting ? 0.75 : 0.42);
+      if (!counting && mix.band) e.drum(down || (score.beats === 4 && beat % 2 === 0) ? 'kick' : 'brush', when(beat), 0.7);
+    }
+    if (counting) return;
+    if (mix.band) {
+      const half = Math.ceil((b0 - 0.5) - 1e-6) + 0.5;
+      if (inside(half)) e.drum('tick', when(half), 0.5);
+      for (const n of this.bandNotes) if (inside(n.at)) e.pluck(noteMidi(n.src, n), when(n.at), { gain: n.src.inst === 'bass' ? 0.62 : 0.2, inst: n.src.inst, tech: n.tech, voice: `band${n.idx}-${n.s}`, hold: n.src.inst === 'bass' ? n.d * spb * 0.9 : null });
+    }
+    for (const n of this.notes) {
+      if (!inside(n.at)) continue;
+      const thumb = n.part === 'thumb';
+      if (score.inst === 'bass' ? !mix.finger : thumb ? !mix.thumb : !mix.finger) continue;
+      const gain = score.inst === 'bass' ? 0.8 : thumb ? 0.46 : n.voice === 'melody' ? 0.62 : 0.5;
+      e.pluck(noteMidi(score, n), when(n.at), { gain, inst: score.inst, tech: n.tech, voice: 'me' + n.s, hold: score.inst === 'bass' ? n.d * spb * 0.92 : null });
+    }
+  }
+  /** Where the ear is right now. counting is how many beats remain before the music starts, or 0. */
+  position() {
+    if (!this.playing || !this.slices.length) return { beat: this.rest, counting: 0, lap: 0 };
+    const t = this.engine.heard;
+    let s = this.slices[0];
+    for (const x of this.slices) { if (x.t0 <= t) s = x; else break; }
+    const beat = s.b0 + Math.min(s.t1 - s.t0, Math.max(0, t - s.t0)) / s.spb;
+    const counting = s.lap === 0 && beat < this.rest ? this.rest - beat : 0;
+    return { beat, counting, lap: s.lap };
+  }
+}
