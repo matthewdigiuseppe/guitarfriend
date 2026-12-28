@@ -6,9 +6,8 @@ import { Store, hostedCloud } from './store.js';
 import { Voice } from './voice/voice.js';
 import { parseCommand, HELP } from './voice/commands.js';
 import { Coach, coachProblem } from './coach/coach.js';
-import { SONGS } from './content/songs.js';
 import { COURSES, courseAt, courseFor, courseOf, coursesFor } from './content/lessons.js';
-import { findLesson, findSong, findCustom, customItem, songRef } from './content/find.js';
+import { findLesson, findSong, findCustom, customItem, songRef, shelfFor } from './content/find.js';
 import { grade, isLearned } from './coach/plan.js';
 import { chordShapes } from './music/shapes.js';
 import { parseChord, chordInWords } from './music/theory.js';
@@ -145,6 +144,8 @@ function start(kept) {
       case 'back': return app.block && app.block.index > 0 ? nextBlock(-1) : app.go(app.name === 'practice' ? (VIEWS[app.from] ? app.from : 'today') : 'today');
       case 'course': app.setCourse(c.course === 'licks' && app.inst === 'bass' ? 'bass-licks' : c.course); return app.say(`${app.course.name}. ${count()}.`);
       case 'lick': { const list = coursesFor(app.inst).find((x) => x.unit === 'licks'); const all = courseAt(list, app.level).lessons; const l = all[c.n - 1]; return l ? app.open(l.id) : app.say(`There are ${all.length} licks here.`); }
+      case 'hiphop': { const from = app.inst; app.setInstrument('bass'); app.go('songs'); app.view.hiphop(); return app.say(from === 'bass' ? 'Hip hop tracks.' : 'The hip hop tracks are for bass, so this is bass mode.'); }
+      case 'beat': return app.toast('Open a song or a lesson first, then pick a beat.');
       case 'nextKey': return app.toast('Open a lick first, then ask for the next key.');
       case 'level': return app.setLevel(c.level);
       case 'rate': return app.course.level === 'basics' && c.grade === 'easy' ? app.setLevel('advanced') : app.toast('Rate a run on the practice screen. Open a song or a lesson first.');
@@ -171,12 +172,12 @@ function start(kept) {
   function nextItem(by) {
     const home = courseOf(app.item?.id); const course = home ? courseAt(home, app.item.adv ? 'advanced' : 'basics').lessons : []; const i = course.findIndex((l) => l.id === app.item?.id);
     if (i >= 0) return app.open(course[(i + by + course.length) % course.length].id);
-    const j = SONGS.findIndex((x) => 's-' + x.id === app.item?.id?.split('--')[0]); return app.open(songRef(SONGS[(j + by + SONGS.length) % SONGS.length], app.course));
+    const shelf = shelfFor(app.inst); const j = shelf.findIndex((x) => 's-' + x.id === app.item?.id?.split('--')[0]); return app.open(songRef(shelf[(j + by + shelf.length) % shelf.length], app.course));
   }
   const plain = (t) => t.toLowerCase().replace(/[^a-z0-9 ]/g, '');
   function openByName(q) {
     const said = plain(q).trim(); const words = said.split(' ').filter((w) => !['the', 'a', 'to', 'song', 'lesson'].includes(w));
-    const all = [...store.songs.map((x) => [x.id, x.title]), ...SONGS.map((x) => [songRef(x, app.course), x.title]), ...[app.course, ...COURSES.filter((c) => c.inst === app.inst)].flatMap((c) => c.lessons).map((x) => [x.id, x.title])];
+    const all = [...store.songs.map((x) => [x.id, x.title]), ...shelfFor(app.inst).map((x) => [songRef(x, app.course), x.title]), ...[app.course, ...COURSES.filter((c) => c.inst === app.inst)].flatMap((c) => c.lessons).map((x) => [x.id, x.title])];
     const best = all.map(([id, t]) => [id, (plain(t) === said ? 1 : 0) + words.filter((w) => plain(t).split(' ').some((x) => x === w || (w.length > 3 && x.startsWith(w)))).length / Math.max(1, words.length)]).sort((a, b) => b[1] - a[1])[0];
     if (best?.[1] >= 0.5) return app.open(best[0]);
     app.say(`I don’t have ${q}. Paste a tab for it under Songs.`); return app.name === 'songs' ? null : app.go('songs');

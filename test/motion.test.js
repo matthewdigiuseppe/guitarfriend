@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { COURSES } from '../public/js/content/lessons.js';
 import { findLesson, findSong } from '../public/js/content/find.js';
 import { SONGS } from '../public/js/content/songs.js';
+import { TRACKS } from '../public/js/content/hiphop.js';
 import { annotate } from '../public/js/music/fingering.js';
 import { flatNotes, isSlur, isStroke, makeScore, scoreBeats } from '../public/js/music/score.js';
 import { heldShapes, planHands, poseAt } from '../public/js/music/motion.js';
@@ -10,6 +11,7 @@ import { bar } from '../public/js/content/write.js';
 
 const all = [
   ...COURSES.flatMap((c) => c.lessons.map((l) => [l.id, findLesson(l.id, c.inst)])),
+  ...TRACKS.flatMap((s) => ['', '--full'].map((w) => findSong(`s-${s.id}${w}`, 'bass'))).map((x) => [x.id, x]),
   ...SONGS.flatMap((s) => [...s.ways.map((w) => findSong(`s-${s.id}${w === 'fingers' ? '' : '--' + w}`, 'guitar')), findSong(`s-${s.id}`, 'bass')].map((x) => [`${x.id} ${x.score.inst}`, x])),
 ].map(([id, x]) => ({ id, score: annotate(x.score), goal: x.goal, bpm: x.bpm }));
 

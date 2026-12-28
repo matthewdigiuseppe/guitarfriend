@@ -2,6 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { COURSES } from '../public/js/content/lessons.js';
 import { SONGS } from '../public/js/content/songs.js';
+import { TRACKS } from '../public/js/content/hiphop.js';
 import { customItem, findLesson, findSong } from '../public/js/content/find.js';
 import { annotate } from '../public/js/music/fingering.js';
 import { heldShapes } from '../public/js/music/motion.js';
@@ -13,6 +14,7 @@ import { Voice } from '../public/js/voice/voice.js';
 
 const all = [
   ...COURSES.flatMap((c) => c.lessons.map((l) => findLesson(l.id, c.inst))),
+  ...TRACKS.flatMap((s) => ['', '--full'].map((w) => findSong(`s-${s.id}${w}`, 'bass'))),
   ...SONGS.flatMap((s) => [...s.ways.map((w) => findSong(`s-${s.id}${w === 'fingers' ? '' : '--' + w}`, 'guitar')), findSong(`s-${s.id}`, 'bass')]),
 ].map((item) => ({ item, score: annotate(item.score) }));
 

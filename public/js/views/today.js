@@ -2,8 +2,7 @@
 import { h, fill } from '../ui/dom.js';
 import { blade } from '../ui/controls.js';
 import { planSession, sessionMinutes, isLearned } from '../coach/plan.js';
-import { SONGS } from '../content/songs.js';
-import { songRef } from '../content/find.js';
+import { songRef, shelfFor, levelFor } from '../content/find.js';
 import { HINTS } from '../voice/commands.js';
 import { coursesFor, courseAt } from '../content/lessons.js';
 
@@ -53,7 +52,7 @@ export function planFor(app) {
   const { course, inst } = app;
   const hard = course.level === 'advanced';
   // The planner starts everyone at song level one, so the hard songs, four and five, are handed over as one and two.
-  const songs = SONGS.filter((s) => (inst === 'bass' || s.ways.includes(course.way)) && (hard ? s.level >= 4 : s.level <= 3)).map((s) => ({ id: songRef(s, course).replace(/^s-/, ''), title: s.title, level: hard ? s.level - 3 : s.level }));
+  const songs = shelfFor(inst).filter((s) => inst === 'bass' || s.ways.includes(course.way)).map((s) => ({ id: songRef(s, course).replace(/^s-/, ''), title: s.title, level: levelFor(s, course) })).filter((s) => (hard ? s.level >= 4 : s.level <= 3)).map((s) => ({ ...s, level: hard ? s.level - 3 : s.level }));
   const others = coursesFor(inst).filter((c) => c.id !== course.id).map((c) => courseAt(c, course.level));
   return planSession({ course: course.lessons, others: others.flatMap((c) => c.lessons), licks: others.find((c) => c.unit === 'licks')?.lessons, progress: app.store.data.progress[inst], songs, now: Date.now(), minutes: hard ? 5 : inst === 'bass' ? 2 : 3 });
 }

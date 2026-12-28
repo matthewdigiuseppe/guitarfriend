@@ -1,7 +1,8 @@
 // Web Audio output and the transport clock.
-import { renderPluck, renderDrum } from './synth.js';
+import { renderPluck, renderDrum, renderTone } from './synth.js';
 import { midiToFreq } from '../music/theory.js';
 import { flatNotes, soundNotes, noteMidi, scoreBeats } from '../music/score.js';
+import { GROOVES, drumHits, swingAt } from '../music/grooves.js';
 
 /** Thumb and pop ring brighter than a plucked bass string. */
 const isSlapped = (score, n) => score.hand === 'slap' && n.tech !== 'x' && (n.r === 'p' || n.r === 'i');
@@ -43,18 +44,20 @@ export class Engine {
     return b;
   }
   prepare(score) {
-    for (const n of flatNotes(score)) this.note(noteMidi(score, n), score.inst, n.tech, isSlapped(score, n));
+    for (const n of flatNotes(score)) this.note(noteMidi(score, n), score.inst, n.tech, isSlapped(score, n), score.sound);
   }
-  note(midi, inst, tech, slap = false) {
+  /** sound: something other than a string, which still leaves damped and dead notes to the string. */
+  note(midi, inst, tech, slap = false, sound = null) {
     const tone = tech === 'mute' ? 'mute' : tech === 'x' ? 'dead' : 'open';
+    if (sound && tone === 'open') return this.buffer(sound + midi, (sr) => renderTone(sound, midiToFreq(midi), sr));
     return this.buffer(`${inst}${midi}${tone}${slap ? 'slap' : ''}`, (sr) => renderPluck(midiToFreq(midi), sr, { tone, dark: slap ? 0.3 : inst === 'bass' ? 0.62 : midi < 55 ? 0.42 : 0.3, seconds: tone === 'open' ? 3 : 0.9, seed: midi + 3 }));
   }
   /** voice identifies the physical string, so a new note stops the old one the way a real string does. */
-  pluck(midi, when = 0, { gain = 0.5, inst = 'guitar', tech = null, voice = null, hold = null, by = 0, from = 0, slap = false } = {}) {
+  pluck(midi, when = 0, { gain = 0.5, inst = 'guitar', tech = null, voice = null, hold = null, by = 0, from = 0, slap = false, sound = null } = {}) {
     const ctx = this.ctx;
     const at = Math.max(when, ctx.currentTime);
     const src = ctx.createBufferSource();
-    src.buffer = this.note(midi, inst, tech, slap);
+    src.buffer = this.note(midi, inst, tech, slap, sound);
     const g = ctx.createGain();
     // Hammer-ons and pull-offs have no pick attack.
     const soft = tech === 'h' || tech === 'p' || tech === '/' || tech === '\\' || tech === 'r';
@@ -74,9 +77,11 @@ export class Engine {
     if (hold) g.gain.setTargetAtTime(0, at + hold, 0.045);
     return at;
   }
+  drumSound(kind) { return this.buffer('drum' + kind, (sr) => renderDrum(kind, sr)); }
+  prepareDrums(hits) { for (const kind of new Set(hits.map((h) => h.kind))) this.drumSound(kind); }
   drum(kind, when, gain) {
     const src = this.ctx.createBufferSource();
-    src.buffer = this.buffer('drum' + kind, (sr) => renderDrum(kind, sr));
+    src.buffer = this.drumSound(kind);
     const g = this.ctx.createGain(); g.gain.value = gain;
     src.connect(g); g.connect(this.master);
     src.start(Math.max(when, this.ctx.currentTime));
@@ -105,12 +110,18 @@ export class Player {
   load(score, band = []) {
     this.stop();
     this.score = score; this.band = band;
-    this.notes = soundNotes(score);
+    this.notes = soundNotes(score); this.setBeat(null);
     this.bandNotes = band.flatMap((b, i) => soundNotes(b).map((n) => ({ ...n, src: b, idx: i })));
     this.loop = [0, scoreBeats(score)];
     this.looped = false;
     this.rest = 0;
     this.emit('load');
+  }
+  /** Which drums play: the name of a groove, or null for the plain country kick and brush. Takes effect at once. */
+  setBeat(id, plan = '') {
+    const { score } = this; const g = GROOVES[id];
+    this.beat = g ? { id, swing: score.swing ? 0.5 : g.swing, hits: drumHits(id, { bars: score.bars.length, beats: score.beats, plan, shuffle: Boolean(score.swing) }) } : null;
+    if (this.playing && this.beat) this.engine.prepareDrums(this.beat.hits);
   }
   setLoop(fromBar, toBar) {
     const total = this.score.bars.length;
@@ -143,6 +154,7 @@ export class Player {
     if (!this.playing) return;
     this.engine.prepare(this.score);
     for (const b of this.band) this.engine.prepare(b);
+    if (this.beat) this.engine.prepareDrums(this.beat.hits);
     if (from !== null) this.rest = from;
     const lead = this.mix.countIn ? this.score.beats : 0;
     this.cursor = this.rest - lead; this.gate = this.rest; this.lap = 0; this.silentAfter = silentAfter; this.laps = laps; this.tail = tail; this.closing = null;
@@ -189,18 +201,19 @@ export class Player {
     const { engine: e, mix, score } = this;
     const inside = (at) => at >= b0 - 1e-6 && at < b1 - 1e-6;
     const when = (at) => t0 + (at - b0) * spb;
+    const felt = this.beat ? (at) => when(swingAt(at, this.beat.swing)) : when; // every player leans the same way as the drums
     const counting = b0 < this.gate - 1e-6;
     const beat = Math.ceil(b0 - 1e-6);
     if (inside(beat)) {
       const down = ((beat % score.beats) + score.beats) % score.beats === 0;
       if (counting || mix.click) e.drum(down ? 'clickHi' : 'click', when(beat), counting ? 0.75 : 0.42);
-      if (!counting && mix.band) e.drum(down || (score.beats === 4 && beat % 2 === 0) ? 'kick' : 'brush', when(beat), 0.7);
+      if (!counting && mix.band && !this.beat) e.drum(down || (score.beats === 4 && beat % 2 === 0) ? 'kick' : 'brush', when(beat), 0.7);
     }
     if (counting) return;
     if (mix.band) {
       const late = score.swing ? 2 / 3 : 0.5; const half = Math.ceil((b0 - late) - 1e-6) + late;
-      if (inside(half)) e.drum('tick', when(half), 0.5);
-      for (const n of this.bandNotes) if (inside(n.at)) e.pluck(noteMidi(n.src, n), when(n.at) + (n.lag ?? 0), { gain: n.src.inst === 'bass' ? 0.62 : n.sweep ? 0.13 : 0.2, inst: n.src.inst, tech: n.tech, voice: `band${n.idx}-${n.s}`, hold: n.src.inst === 'bass' ? n.d * spb * 0.9 : n.sweep ? spb * 0.55 : null });
+      if (this.beat) { for (const h of this.beat.hits) if (inside(h.at)) e.drum(h.kind, when(h.at) + h.push, h.gain); } else if (inside(half)) e.drum('tick', when(half), 0.5);
+      for (const n of this.bandNotes) if (inside(n.at)) e.pluck(noteMidi(n.src, n), felt(n.at) + (n.lag ?? 0), n.src.sound ? { gain: (n.src.gain ?? 0.12) * (n.acc ? 1.3 : 1), inst: n.src.inst, sound: n.src.sound, tech: n.tech, voice: `band${n.idx}-${n.s}`, from: n.from ?? 0, hold: n.d * spb } : { gain: n.src.gain ?? (n.src.inst === 'bass' ? 0.62 : n.sweep ? 0.13 : 0.2), inst: n.src.inst, tech: n.tech, voice: `band${n.idx}-${n.s}`, hold: n.src.inst === 'bass' ? n.d * spb * 0.9 : n.sweep ? spb * 0.55 : null });
     }
     for (const n of this.notes) {
       if (!inside(n.at)) continue;
@@ -209,7 +222,7 @@ export class Player {
       // A strum is many strings, so each one is quieter. Picked lines stop when the written note does; chords ring on.
       const line = score.hand === 'pick' || score.hand === 'hybrid';
       const base = score.inst === 'bass' ? 0.8 : n.sweep ? 0.5 * Math.sqrt(2 / n.sweep) : thumb && !line ? 0.46 : n.voice === 'melody' || line ? 0.62 : 0.5;
-      e.pluck(noteMidi(score, n), when(n.at) + (n.lag ?? 0), { gain: base * (n.acc ? 1.35 : 1), inst: score.inst, tech: n.tech, voice: 'me' + n.s, slap: isSlapped(score, n), by: n.by ?? 0, from: n.from ?? 0, hold: score.inst === 'bass' ? n.d * spb * 0.92 : line || n.cut ? n.d * spb : null });
+      e.pluck(noteMidi(score, n), felt(n.at) + (n.lag ?? 0) + (score.behind ?? 0), { sound: score.sound, gain: base * (n.acc ? 1.35 : 1), inst: score.inst, tech: n.tech, voice: 'me' + n.s, slap: isSlapped(score, n), by: n.by ?? 0, from: n.from ?? 0, hold: score.inst === 'bass' ? n.d * spb * 0.92 : line || n.cut ? n.d * spb : null });
     }
   }
   /** Where the ear is right now. counting is how many beats remain before the music starts, or 0. */

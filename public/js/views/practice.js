@@ -12,6 +12,7 @@ import { annotate, refret, explain, fingerWord } from '../music/fingering.js';
 import { freshProgress, grade, isLearned } from '../coach/plan.js';
 import { scoreBeats } from '../music/score.js';
 import { MAX_BPM } from '../audio/engine.js';
+import { GROOVES } from '../music/grooves.js';
 import { KEYS, TUNINGS, neckPositions, pitchClass, scaleNotes } from '../music/theory.js';
 import { keyName } from '../content/licks.js';
 
@@ -23,7 +24,20 @@ export function practiceView(app, item, block) {
   let page = null; let shownBar = -1; let playedBeats = 0; let picked = null;
   const band = item.band ?? [];
 
-  player.load(score, band);
+  // --- the drums ---
+  // Every piece remembers the beat it was given. 'plain' is the country kick and brush.
+  const beatKey = item.id.split('--')[0]; const beatNames = { plain: 'Country', ...Object.fromEntries(Object.entries(GROOVES).map(([k, g]) => [k, g.name])) };
+  let beat = settings.beats?.[beatKey]; if (!beatNames[beat]) beat = beatNames[item.groove] ? item.groove : 'plain';
+  const load = () => { player.load(score, band); player.setBeat(beat, item.plan); };
+  function setBeat(id) {
+    if (!beatNames[id]) return false;
+    beat = id; player.setBeat(id, item.plan); beatT.set(id); store.setting({ beats: { ...settings.beats, [beatKey]: id } });
+    if (!player.mix.band && !walk) { player.mix.band = true; store.setting({ band: true }); bandT.set(true); if (solo) partsSwitch.set(player.mix.finger ? 'both' : 'band'); }
+    return id === 'plain' ? 'Country drums.' : `${GROOVES[id].name}. ${GROOVES[id].say}`;
+  }
+  const beatT = choice({ id: 'beat', label: 'Drums', options: Object.entries(beatNames), value: beat, onchange: (v) => app.run({ type: 'beat', beat: v }) });
+
+  load();
   // A part with a bass half and a treble half can be split. A single line is either you or the band.
   const line = score.hand === 'pick' || score.hand === 'hybrid';
   const solo = inst === 'bass' || line || !['thumb', 'finger'].every((p) => score.bars.some((b) => b.notes.some((n) => n.part === p)));
@@ -233,7 +247,7 @@ export function practiceView(app, item, block) {
       h('div', { class: 'plate-tempo' }, h('button', { type: 'button', class: 'step', 'aria-label': 'Slower', onclick: () => player.setBpm(player.bpm - 4) }, '−'), tempoKnob.el, h('button', { type: 'button', class: 'step', 'aria-label': 'Faster', onclick: () => player.setBpm(player.bpm + 4) }, '+'), h('div', { class: 'readout' }, bpmOut, h('span', {}, 'beats a minute'))),
       h('div', { class: 'plate-speeds', role: 'group', 'aria-label': 'Speed' }, speeds),
       playBtn),
-    h('div', { class: 'under' }, h('div', { class: 'striprow' }, h('div', { class: 'stripwrap' }, strip), whole), h('details', { class: 'more', open: innerWidth >= 900 }, h('summary', {}, 'Tab and sound settings'), h('div', { class: 'opts' }, !solo && bandT.el, clickT.el, countT.el, watchT.el, layoutT.el, handsT.el, zoomRow, h('span', { class: 'volume' }, volume.el, h('span', {}, 'Volume'))))),
+    h('div', { class: 'under' }, h('div', { class: 'striprow' }, h('div', { class: 'stripwrap' }, strip), whole), h('details', { class: 'more', open: innerWidth >= 900 }, h('summary', {}, 'Tab and sound settings'), h('div', { class: 'opts' }, beatT.el, !solo && bandT.el, clickT.el, countT.el, watchT.el, layoutT.el, handsT.el, zoomRow, h('span', { class: 'volume' }, volume.el, h('span', {}, 'Volume'))))),
     h('div', { class: 'guard desk' }, rating, hand, words));
 
   const ui = {
@@ -261,7 +275,7 @@ export function practiceView(app, item, block) {
   };
 
   return {
-    el, get hints() { return walk ? ['next', 'again', 'stop', 'play', 'slower', 'faster', 'back'] : ['play', 'show me how', 'slower', 'half speed', ...(item.keys?.length > 1 ? ['next key', 'play it in A'] : []), score.bars.length > 1 ? 'loop bar 2' : 'loop off', solo ? 'band off' : score.hand === 'strum' ? 'just the bass' : 'just the thumb', ...(item.ways ?? []).filter((w) => w.way !== item.way).map((w) => ({ fingers: 'fingerpick it', strum: 'strum it', pick: 'pick the melody' })[w.way]).filter(Boolean), 'clean', 'too easy', 'the hard part']; },
+    el, get hints() { return walk ? ['next', 'again', 'stop', 'play', 'slower', 'faster', 'back'] : ['play', 'show me how', 'slower', 'half speed', ...(item.keys?.length > 1 ? ['next key', 'play it in A'] : []), score.bars.length > 1 ? 'loop bar 2' : 'loop off', solo ? 'band off' : score.hand === 'strum' ? 'just the bass' : 'just the thumb', ...(item.ways ?? []).filter((w) => w.way !== item.way).map((w) => ({ fingers: 'fingerpick it', strum: 'strum it', pick: 'pick the melody', easy: 'simple part', full: 'full part' })[w.way]).filter(Boolean), ...(inst === 'bass' ? ['next beat'] : []), 'clean', 'too easy', 'the hard part']; },
     context: () => ({ piece: item.title, instrument: inst, ...(item.lick ? { built_from_scale: item.key.join(' ') } : {}), technique: { strum: 'strumming with a pick', pick: 'single notes with a pick', hybrid: 'pick and fingers together' }[score.hand] ?? 'fingers', chords: score.bars.map((b) => b.chord), bars: score.bars.length, tempo_now: player.bpm, full_speed: item.goal, clean_runs_in_a_row: progress().streak, runs: progress().runs, bar_now: shownBar + 1, loop: player.looped ? player.loop.map((x) => x / score.beats) : null, why: item.why ?? item.note, fingering_note: tip }),
     enter() { drawStrip(); setLayout(layout); watch(watching, false); ui.tempo(); ui.loop(); drawPips(); drawHand(0); stage.start(); moving.start(); tick(); addEventListener('resize', fitWalk); ro.observe(pageBox); },
     leave() { removeEventListener('resize', fitWalk); walk?.close('done'); player.stop(); off(); cancelAnimationFrame(raf); stage.destroy(); moving.destroy(); ro.disconnect(); },
@@ -290,6 +304,7 @@ export function practiceView(app, item, block) {
           showMe(a, b); return true;
         }
         case 'watch': watch(c.on); return true;
+        case 'beat': { const ids = Object.keys(beatNames); return setBeat(c.beat === 'next' ? ids[(ids.indexOf(beat) + 1) % ids.length] : c.beat); }
         case 'parts': setParts(c.parts); return true;
         case 'way': return playAs(c.way);
         case 'key': return item.lick || c.move ? toKey(c.root) : false;
@@ -304,7 +319,7 @@ export function practiceView(app, item, block) {
           const r = item.built && inst === 'guitar' ? null : refret(score);
           if (!r) return item.built ? 'The positions here are part of the piece. This works on tabs you bring in.' : 'These positions are already the easiest I can find.';
           const looped = player.looped ? player.loop.map((x) => x / score.beats) : null; const bpm = player.bpm;
-          score = annotate(r.score); player.load(score, band); player.setBpm(bpm); if (looped) player.setLoop(looped[0], looped[1] - 1);
+          score = annotate(r.score); load(); player.setBpm(bpm); if (looped) player.setLoop(looped[0], looped[1] - 1);
           stage.setScore(score); moving.setScore(score); drawStrip(); drawHand(0); ui.loop(); if (layout === 'page') drawPageBox();
           return `Moved ${r.moved} note${r.moved === 1 ? '' : 's'}. Same pitches, less travel.`;
         }

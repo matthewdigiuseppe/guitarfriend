@@ -82,6 +82,36 @@ All 38 phrases were written for this app. What they are made of comes from teach
 
 Tests check that every note belongs to the named scale unless marked as passing, that the left hand can hold each shape in every key on offer, and that the words name the right notes after a key change.
 
+## Hip hop on bass
+
+What the sources say, and what I did with it:
+
+- **Few notes, a lot of space.** [Dummies](https://www.dummies.com/article/academics-the-arts/music/instruments/bass-guitar/how-to-play-hip-hop-style-grooves-on-the-bass-guitar-154659/) says hip hop grooves use "lots of space and only a few notes" and sit further back than funk. The simple parts are mostly two to five notes a bar.
+- **Follow the kick, and stay on the root, fifth, flat seventh and minor pentatonic**, says [Groove's and Sushi](https://groovesandsushi.squarespace.com/groove-course-3-lesson-11). It also says slow tempos sit "on the back" of the beat.
+- **Boom bap**: [Native Instruments](https://www.native-instruments.com/blogs/blog/what-is-boom-bap) gives an example at 93 beats a minute with the snare on two and four, the kick on the first, fourth and sixth eighth notes, and swung sixteenth hats. Mine is that, with a variation in the second bar.
+- **Trap**: the snare on beat three and fast hat "trills", from [MusicRadar](https://musicradar.com/how-to/how-to-program-6-classic-hip-hop-trap-and-grime-beats). The lazy beat starts from its description of hats on a triplet grid.
+- **Tempo**: [Berklee](https://www.berklee.edu/news/essential-features-hip-hop-production-tempo-instrumentation-rhythmic-feel-and-sonic-density) puts old-school East Coast at 100 to 120, West Coast at 90 to 100 and Southern at "either 80 or 160".
+- **G-funk**: mid-tempo and built on P-Funk, says [No Treble](https://www.notreble.com/?p=45889).
+
+These describe how the music is made. None of them tests how people learn it. The electro and G-funk drum patterns, the bass slides over trap and the exact swing and lateness are my own judgement.
+
+Every line is original except the tunes in the two remixes, which are out of copyright. A test checks each note against its chord and key, that the simple parts stay in the first five frets, and that the drum patterns are well formed.
+
+### The real records
+
+The app names six and holds none of their notes. Facts from:
+
+| Record | Bass line | Tempo |
+| --- | --- | --- |
+| [Under Pressure](https://en.wikipedia.org/wiki/Under_Pressure) | Played by John Deacon. Who came up with it is disputed. [Guitar World](https://www.guitarworld.com/features/the-10-coolest-bassline-samples-ever) credits him. Sampled in [Ice Ice Baby](https://en.wikipedia.org/wiki/Ice_Ice_Baby) | My estimate, near the [116 of Ice Ice Baby](https://www.karaoke-version.com/bass-backing-track/vanilla-ice/ice-ice-baby.html) |
+| [Rapper's Delight](https://en.wikipedia.org/wiki/Rapper%27s_Delight) | Chic's Good Times, by Bernard Edwards. Who replayed it is disputed | [111](https://www.karaoke-version.com/custombackingtrack/the-sugarhill-gang/rapper-s-delight.html) |
+| [Can I Kick It?](https://en.wikipedia.org/wiki/Can_I_Kick_It%3F) | [Walk on the Wild Side](https://en.wikipedia.org/wiki/Walk_on_the_Wild_Side_(Lou_Reed_song)), by Herbie Flowers | [97](https://www.karaoke-version.com/drums-backing-track/a-tribe-called-quest/can-i-kick-it.html) |
+| Verses from the Abstract | Ron Carter, from [The Low End Theory](https://en.wikipedia.org/wiki/The_Low_End_Theory) | Sites say 87 or 95, so 90 is a guess |
+| [Rebirth of Slick](https://en.wikipedia.org/wiki/Rebirth_of_Slick_(Cool_Like_Dat)) | Art Blakey's Stretching | [97](https://www.karaoke-version.com/custombackingtrack/digable-planets/rebirth-of-slick-cool-like-dat.html) |
+| [Feel Good Inc.](https://en.wikipedia.org/wiki/Feel_Good_Inc.) | Its own. Tuned a half step down, says [BassBuzz](https://forum.bassbuzz.com/t/how-to-play-feel-good-inc-on-bass-bass-tab-n-cover/85362) | [138.5](https://www.karaoke-version.com/custombackingtrack/gorillaz/feel-good-inc.html) |
+
+The five rap records carry no explicit flag in Apple's catalogue. That is not the same as clean, and nobody checked the lyrics for this list. I left out The Message (a slur), White Lines (about cocaine), Regulate (a robbery) and Ice Ice Baby itself (a shooting).
+
 ## Show me: moving hands and turns
 
 Watching hands and then copying them has some support, from beginners at the piano. In [one experiment](https://www.frontiersin.org/journals/neurology/articles/10.3389/fneur.2024.1383053/full), 21 adults with no musical training learned short pieces two ways: from a video of a pianist's hand filmed from the player's own viewpoint, or from piano keys lighting up in order. Each viewing was followed at once by a try. By the last two of six rounds they hit more of the right notes after watching the hand (68% against 54%, then 74% against 61%), and pressed the keys more like the model. Note lengths came out no better.

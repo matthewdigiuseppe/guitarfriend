@@ -264,3 +264,8 @@ select{width:auto;padding-right:8px;max-width:100%}
 @media(min-width:1000px){.walk{grid-template-columns:minmax(0,1fr) auto auto auto}.walk-top{display:contents}.walk-keys{grid-area:1/2}.walk-top>.toggle{grid-area:1/3}#walk-done{grid-area:1/4}.walk-steps{grid-area:1/1}.walk-words{grid-area:2/1/3/-1}}
 @media(max-width:620px){.show-me{font-size:15.5px;padding:6px 13px}.title{gap:9px}.title:has(.inlays) h1{font-size:20px}.inlays{gap:4px;padding:8px 9px}.inlays i{width:10px;height:10px;border-width:1.5px}.walk{padding:8px 12px 10px;gap:8px;margin-top:12px}.walk-top{gap:6px}.walk-top>button,.walk-keys button{padding:4px 11px;font-size:15px;min-height:44px}.walk-steps button{padding:2px 12px;font-size:14.5px}
 .walk-words{flex-direction:column;align-items:stretch;gap:6px;height:128px}.walk-turn{font-size:21px;padding:3px 14px 5px}.walk .walk-say{font-size:15.5px;line-height:1.38;min-height:0;flex:0 1 auto}.walk-keys{gap:6px}.walk-keys button{flex:1}.walk-keys .walk-main{min-width:0;flex:1.3}}
+
+/* hip hop */
+#hiphop{scroll-margin-top:16px;outline:0}.two h3{font-size:20px;font-weight:750;margin-top:10px}.two section>.songs:not([hidden])+h2,.two section>.big+h2{margin-top:22px}
+.records li{display:flex;flex-wrap:wrap;align-items:center;gap:2px 20px;padding:10px 0;border-bottom:1.5px solid var(--line)}.records div{flex:1 1 260px;display:grid}.records strong{font-size:17px}.records div span{color:var(--soft);font-size:15.5px}
+.two section>.big{align-self:start}
