@@ -8,7 +8,7 @@ import { readTab } from '../music/tabparse.js';
 import { applyRhythm, joinLines, listBars, looksTorn, numberLines } from '../music/rhythm.js';
 import { QUESTIONS } from './prompt.js';
 
-const SAFE = new Set(['tempo', 'nudge', 'speed', 'loop', 'loopHard', 'parts', 'toggle', 'timing', 'easier', 'chord', 'scale', 'key', 'jam', 'open']);
+const SAFE = new Set(['tempo', 'nudge', 'speed', 'loop', 'loopHard', 'section', 'parts', 'toggle', 'timing', 'easier', 'chord', 'scale', 'key', 'jam', 'open']);
 
 export class Coach {
   constructor() { this.provider = null; this.ready = this.find(); }

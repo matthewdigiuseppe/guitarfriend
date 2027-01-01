@@ -6,7 +6,10 @@
 //   touched twelve frets above f; acc: lean on this one; cut: stop the string when d is up
 // score.hand: how the right hand works: 'fingers' (default), 'pick', 'strum' or 'hybrid' (pick plus fingers)
 // bar.shapes: every grip in a bar that changes chord more than once; bar.miss: strokes the hand makes without touching the strings; score.swing: off-beats land late
-// bar.part: a name for the section that starts here
+// bar.part: a name for the section that starts here; score.first: how many bars of the page come before bar one of this score
+// score.pace: [[beat, rate], ...] for a piece that changes tempo. From that beat on it goes at rate times the written speed.
+//   More techniques: vib shakes the note, dip and dive push it down by semitones with the vibrato arm and let it back up or leave
+//   it there; grace: the fret a quick slide into this note starts from; soft: written in brackets, hardly played
 import { TUNINGS, pitchAt } from './theory.js';
 import { chordShape, thumbStrings } from './shapes.js';
 
@@ -148,12 +151,21 @@ export const noteMidi = (score, n) => pitchAt(score.tuning, n.s, n.f) + (n.tech 
 export function flatNotes(score) {
   return score.bars.flatMap((b, i) => b.notes.map((n) => ({ ...n, bar: i, at: i * score.beats + n.t, ref: n })));
 }
+/** How fast the music goes at a beat, compared with the speed on the dial. */
+export function paceAt(score, beat) { let rate = 1; for (const [at, r] of score.pace ?? []) { if (at > beat + 1e-6) break; rate = r; } return rate; }
+/** The number printed over a bar. */
+export const barNo = (score, i) => i + 1 + (score.first ?? 0);
 const SLUR = new Set(['h', 'p', '/', '\\', 'r']);
-export const isSlur = (n) => SLUR.has(n.tech);
+export const isSlur = (n) => SLUR.has(n.tech) && n.grace === undefined; // a grace note is picked, and the slide comes after
+const half = (by) => `${Math.floor(by) || ''}${by % 1 ? '½' : ''}`;
+/** A sign that belongs to a whole chord is written once, over its highest note. */
+export const signOwner = (n, mates) => !((n.acc && !n.tech && mates.some((m) => m.acc && m.s < n.s)) || (['vib', 'dip', 'dive'].includes(n.tech) && mates.some((m) => m.tech === n.tech && m.s < n.s)));
+/** What to print for a fret. */
+export const fretText = (n) => (n.tech === 'x' ? 'x' : n.soft ? `(${n.f})` : String(n.f));
 /** What is written over a note, in words rather than symbols a beginner has to look up. */
-export const techWord = (n) => ({ h: 'hammer', p: 'pull', '/': 'slide', '\\': 'slide', b: `bend ${n.by}`, r: 'release', o: 'harm' })[n.tech] ?? (n.acc ? '>' : null);
+export const techWord = (n) => (n.grace !== undefined ? `from ${n.grace}` : { h: 'hammer', p: 'pull', '/': 'slide', '\\': 'slide', b: `bend ${half(n.by)}`, r: 'release', o: 'harm', vib: 'shake', dip: 'dip', dive: 'dive' }[n.tech] ?? (n.acc ? '>' : null));
 /** The same signs as tab books print them, for when the notes sit too close together for words. */
-export const shortWord = (n) => ({ h: 'h', p: 'p', '/': '/', '\\': '\\', b: `b${n.by}`, r: 'r' })[n.tech] ?? techWord(n);
+export const shortWord = (n) => (n.grace !== undefined ? `${n.grace}${n.grace < n.f ? '/' : '\\'}` : { h: 'h', p: 'p', '/': '/', '\\': '\\', b: `b${half(n.by)}`, r: 'r', vib: '~' }[n.tech] ?? techWord(n));
 /** Strokes are drawn as arrows pointing the way the hand moves: down is toward the floor. */
 export const isStroke = (r) => r === 'd' || r === 'u';
 /**
@@ -164,7 +176,8 @@ export function soundNotes(score) {
   const notes = flatNotes(score);
   const last = new Map();
   for (const n of notes) {
-    if (isSlur(n) && last.has(n.s)) { n.prev = last.get(n.s); if (n.tech === 'r') n.from = n.prev.by ?? 0; else if (n.tech === '/' || n.tech === '\\') n.from = n.prev.f - n.f; }
+    if (n.grace !== undefined) n.from = n.grace - n.f;
+    else if (isSlur(n) && last.has(n.s)) { n.prev = last.get(n.s); if (n.tech === 'r') n.from = n.prev.by ?? 0; else if (n.tech === '/' || n.tech === '\\') n.from = n.prev.f - n.f; }
     last.set(n.s, n);
   }
   for (const n of notes) {

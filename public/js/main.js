@@ -7,7 +7,7 @@ import { Voice } from './voice/voice.js';
 import { parseCommand, HELP } from './voice/commands.js';
 import { Coach, coachProblem } from './coach/coach.js';
 import { COURSES, courseAt, courseFor, courseOf, coursesFor } from './content/lessons.js';
-import { findLesson, findSong, findCustom, customItem, songRef, shelfFor } from './content/find.js';
+import { findLesson, findSong, findCustom, customItem, songRef, shelfFor, upNext } from './content/find.js';
 import { grade, isLearned } from './coach/plan.js';
 import { chordShapes } from './music/shapes.js';
 import { parseChord, chordInWords } from './music/theory.js';
@@ -52,7 +52,7 @@ function start(kept) {
   app.openItem = (item, block = null) => { const from = app.name === 'practice' ? app.from : app.name; show('practice', () => practiceView(app, item, block)); app.item = item; app.block = block; app.from = from; remember(); };
   app.find = (id, inst = app.inst) => findLesson(id, inst) ?? findSong(id, inst) ?? findCustom(id, inst, store.data.songs);
   app.customItem = (song) => customItem(song, app.inst);
-  app.open = (id) => { const item = app.find(id); if (item) app.openItem(item); };
+  app.open = (id) => { const item = app.find(id); if (item) app.openItem(item.sections && !item.span ? app.find(upNext(item, store.data.progress[app.inst], app.find)) : item); }; // a long piece opens where you are in it
 
   // --- sessions ---
   // Each course and level keeps its own plan for the day, so switching over and back loses nothing.
@@ -146,6 +146,7 @@ function start(kept) {
       case 'lick': { const list = coursesFor(app.inst).find((x) => x.unit === 'licks'); const all = courseAt(list, app.level).lessons; const l = all[c.n - 1]; return l ? app.open(l.id) : app.say(`There are ${all.length} licks here.`); }
       case 'hiphop': { const from = app.inst; app.setInstrument('bass'); app.go('songs'); app.view.hiphop(); return app.say(from === 'bass' ? 'Hip hop tracks.' : 'The hip hop tracks are for bass, so this is bass mode.'); }
       case 'beat': return app.toast('Open a song or a lesson first, then pick a beat.');
+      case 'section': return app.toast('Open a long piece first. Pieces of your own over 16 bars come in sections.');
       case 'nextKey': return app.toast('Open a lick first, then ask for the next key.');
       case 'level': return app.setLevel(c.level);
       case 'rate': return app.course.level === 'basics' && c.grade === 'easy' ? app.setLevel('advanced') : app.toast('Rate a run on the practice screen. Open a song or a lesson first.');

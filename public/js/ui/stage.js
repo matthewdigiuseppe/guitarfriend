@@ -1,7 +1,7 @@
 // The tab stage. The strings stay put and ring; the tab slides along them at the speed of the music
 // and passes over a pickup, which is the moment to play it.
 import { cssVar, calm } from './dom.js';
-import { flatNotes, techWord, shortWord, isStroke } from '../music/score.js';
+import { flatNotes, techWord, shortWord, signOwner, fretText, isStroke } from '../music/score.js';
 
 const ZOOMS = [0.7, 0.85, 1, 1.25, 1.55];
 export class Stage {
@@ -23,7 +23,7 @@ export class Stage {
       n.sign = n.r && !mates.some((m) => m.r === n.r && m.s > n.s) ? n.r : null;
       n.roof = mates.some((m) => m.s === n.s + 1); // another note right below, so nothing fits between
       n.stack = new Set(mates.filter((m) => m.r && m.r !== n.r && m.s > n.s).map((m) => m.r)).size;
-      n.word = n.acc && !n.tech && mates.some((m) => m.acc && m.s < n.s) ? null : techWord(n); n.brief = n.word && shortWord(n);
+      n.word = signOwner(n, mates) ? techWord(n) : null; n.says = fretText(n); n.brief = n.word && shortWord(n);
     }
     this.misses = score.bars.flatMap((b, i) => (b.miss ?? []).map((m) => ({ at: i * score.beats + m.t, sign: m.r })));
     const starts = [...new Set(this.notes.map((n) => n.at))].sort((x, y) => x - y);
@@ -64,7 +64,7 @@ export class Stage {
   }
   start() { if (!this.raf) { const tick = (t) => { this.raf = requestAnimationFrame(tick); this.draw(t); }; this.raf = requestAnimationFrame(tick); } }
   /** Pixels to a beat. Fast tunes are drawn closer together so you can read further ahead, but never so close that one note covers another. */
-  get ppb() { const close = (2 * this.r + 3.5) / this.finest; return Math.max(close, this.base * Math.min(1, 160 / this.player.bpm)) * ZOOMS[Math.min(4, Math.max(0, 2 + this.zoom))]; }
+  get ppb() { const close = (2 * this.r + 3.5) / this.finest; return Math.max(close, this.base * Math.min(1, 160 / (this.player.bpm * this.player.topRate))) * ZOOMS[Math.min(4, Math.max(0, 2 + this.zoom))]; }
   y(s) { return this.lane.top + (s - 1) * this.gap; }
 
   bind() {
@@ -153,8 +153,8 @@ export class Stage {
       if (thumb) g.roundRect(x - r, y - r, r * 2, r * 2, r * 0.38); else g.arc(x, y, r, 0, 7);
       g.fill();
       g.strokeStyle = hit > 0 ? c.gold : c.guard; g.lineWidth = hit > 0 ? 3.5 : 2; g.stroke();
-      g.fillStyle = c.onMark; g.textAlign = 'center'; g.font = mono(Math.round(this.r * 1.18), 800);
-      g.fillText(n.tech === 'x' ? 'x' : n.f, x, y + this.r * 0.42);
+      g.fillStyle = c.onMark; g.textAlign = 'center'; g.font = mono(Math.round(this.r * (n.says.length > 2 ? 0.86 : 1.18)), 800);
+      g.fillText(n.says, x, y + this.r * (n.says.length > 2 ? 0.3 : 0.42));
       if (showL && n.l && n.f > 0) { g.font = mono(13, 700); g.fillStyle = c.ink; if (below && !n.roof) g.fillText(n.l, x, y + this.r + 11); else g.fillText(n.l, x + this.r + 6, n.word ? y + this.r * 0.95 : y - this.r * 0.55); }
       if (n.word) { g.font = mono(n.word === '>' ? 17 : 13, 700); g.fillStyle = c.ink; g.fillText(tight ? n.brief : n.word, x, y - this.r - 5); }
       if (showR && n.sign) this.sign(n.sign, x, last + 28 + this.under + n.stack * 17, col, mono(15, 700));

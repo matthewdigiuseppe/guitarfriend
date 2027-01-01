@@ -16,7 +16,7 @@ A hands-free practice partner for country guitar, with a bass mode.
 Guitar opens on Advanced and bass on Basics. Each remembers its own level. The switch is on the Today screen, or say "basics" or "harder".
 
 - Tab slides along fixed strings at the tempo of the tune. Change the speed by knob, button, arrow keys or voice.
-- **Show me**: a spoken walkthrough of any lesson, lick, song or pasted tab. It explains the idea, plays it at full speed, then takes up to four bars one at a time and slowly: it plays, you play it back, twice. Then the hard spot, then the whole thing.
+- **Show me**: a spoken walkthrough of any lesson, lick, song or pasted tab. It explains the idea, plays it at full speed, then takes up to four bars one at a time and slowly (nine in a section of a long piece): it plays, you play it back, twice. Then the hard spot, then the whole thing.
 - Two drawn hands that move with the music, seen from where you sit: which finger goes to which fret, and what the thumb, fingers or pick do.
 - Finger positions for both hands, worked out by code. Ask for easier ones.
 - Licks change key while the band plays: press Next key, or say "next key" or "play it in A". Those built on open strings stay where they are. The Neck screen lists the licks that come from the scale it shows.
@@ -27,6 +27,7 @@ Guitar opens on Advanced and bass on Basics. Each remembers its own level. The s
 - A Drums menu on every piece, guitar or bass: country, or any of those seven beats. Each piece remembers its own.
 - A short list of real records with bass lines worth learning. It opens a search on a tab site and sets the title, a rough tempo and a beat. The pasting is yours, because the notes are under copyright.
 - Paste a tab or chord sheet, or open one saved as a text file, and play along. It's under Songs: press "Paste or open a tab". PDFs, pictures and Guitar Pro files can't be read. Claude can work out the rhythm that plain tab leaves out.
+- Long pieces of your own come in sections: by the names in the tab, or every eight bars once it is over 16. Each section has its own speed and progress. Learn one, join it to the one before, then play the whole. Bars keep the numbers they have on the page. The daily plan gives the piece a turn each day and brings back sections you know.
 - Scales on the neck with a backing band, chord families, Nashville numbers.
 - Tuner and timing check.
 - A coach (Claude) that answers questions and writes practice pieces.
@@ -55,7 +56,7 @@ Everything except the coach works without signing in. The coach uses your Claude
 
 Chrome on a computer or Android works best. Firefox has no speech recognition. The page must be on `https` or `localhost`. Chrome sends audio to Google to recognise it. Typing the same commands always works: press the keyboard button in the bottom bar.
 
-Say "help" for the list. Some to start with: "play", "show me how", "show me bar 5", "moving hands", "slower", "half speed", "loop bars 2 to 4", "just the thumb", "clean", "too easy", "I know this one", "show me B flat minor", "jam in A", "bass mode". To change course: "strumming", "flatpicking", "lead guitar", "licks", "bass lessons". Inside a course: "lesson 6" or "lick 3". In a song: "strum it", "pick the melody". For drums: "trap beat", "boom bap beat", "next beat", "country drums". On a hip hop track: "simple part", "full part". To bring your own: "paste a tab".
+Say "help" for the list. Some to start with: "play", "show me how", "show me bar 5", "moving hands", "slower", "half speed", "loop bars 2 to 4", "just the thumb", "clean", "too easy", "I know this one", "show me B flat minor", "jam in A", "bass mode". To change course: "strumming", "flatpicking", "lead guitar", "licks", "bass lessons". Inside a course: "lesson 6" or "lick 3". In a song: "strum it", "pick the melody". In a long piece: "section 3", "next section", "add the next section", "whole piece". For drums: "trap beat", "boom bap beat", "next beat", "country drums". On a hip hop track: "simple part", "full part". To bring your own: "paste a tab".
 
 ## Limits
 
@@ -65,6 +66,7 @@ Say "help" for the list. Some to start with: "play", "show me how", "show me bar
 - The timing check needs single notes, one or two to the beat.
 - On bass, the country and fiddle tunes come with a simple root-and-five part at both levels. The harder bass writing is in the lessons, the licks and the full parts of the hip hop tracks.
 - Drums and keys are made by code, not recorded. Swing and late notes are in the sound only: the tab shows an even grid.
+- A piece can change tempo on the way, but only in steps, so a gradual slowing down is played as two or three speeds.
 - Pasted tab has no reliable rhythm. The app goes by the spacing, or asks Claude if it is connected. Both can be wrong, and you can switch between them.
 
 ## Code
@@ -72,6 +74,8 @@ Say "help" for the list. Some to start with: "play", "show me how", "show me bar
 `public/` is the whole app: plain JavaScript modules, no build step. `js/music`, `js/audio/{pitch,timing}`, `js/voice/commands` and `js/coach/{plan,walk}` are pure functions. `server/` serves the files and passes coach questions to Claude.
 
 `js/music/grooves` holds the drum beats as patterns you can read and edit, and `js/content/hiphop` the tracks.
+
+`js/music/sections` cuts a long piece into sections and puts neighbours back together. The notes at the top of `js/music/score` say what a bar, a technique and a tempo change look like.
 
 `js/music/motion` works out where every finger is at any moment, and `js/ui/hands` draws it. `js/coach/walk` writes the script of a walkthrough from the lesson and its tab.
 

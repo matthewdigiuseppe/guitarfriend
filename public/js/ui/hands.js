@@ -54,7 +54,7 @@ export class Hands {
     const { beat, counting } = player.position(); const quiet = calm(); const still = !player.playing || counting > 0;
     let at = Math.min(b - 1e-4, Math.max(a, counting ? player.rest : beat));
     if (quiet) { let last = a; for (const list of this.plan.perString) for (const n of list) if (n.at <= at + 1e-6 && n.at > last) last = n.at; at = last; } // note to note, without the travel in between
-    const pose = poseAt(this.plan, at, player.bpm, { still: still || quiet });
+    const pose = poseAt(this.plan, at, player.bpm * player.rateAt(at), { still: still || quiet });
     const aim = this.aim(pose); const dt = Math.min(100, time - (this.shown || time)); this.shown = time;
     this.cam = this.cam === null || quiet ? aim : mix(this.cam, aim, 1 - Math.exp(-dt / 190));
     g.clearRect(0, 0, w, H);

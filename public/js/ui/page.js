@@ -1,6 +1,6 @@
 // The still view: every bar on the page at once, with a marker that moves instead of the music.
 import { h, s } from './dom.js';
-import { techWord, shortWord, isStroke } from '../music/score.js';
+import { techWord, shortWord, signOwner, fretText, barNo, isStroke } from '../music/score.js';
 
 const arrow = (r, x, y, cls) => { const k = r === 'd' ? 1 : -1; return s('path', { d: `M${x} ${y - 7 * k}V${y + 7 * k}M${x - 4.5} ${y + 2.5 * k}L${x} ${y + 7 * k}L${x + 4.5} ${y + 2.5 * k}`, class: cls }); };
 
@@ -19,17 +19,17 @@ export function drawPage(score, { hands = 'both', width = 900, onBar }) {
     for (let st = 1; st <= n; st++) svg.append(s('line', { x1: 0, x2: W, y1: top + (st - 1) * gap, y2: top + (st - 1) * gap, stroke: 'var(--string)', 'stroke-width': 0.8 + st * 0.25 }));
     svg.append(s('line', { x1: 1, x2: 1, y1: top, y2: top + gap * (n - 1), stroke: 'var(--soft)', 'stroke-width': 2 }));
     if (bar.chord) svg.append(s('text', { x: left - 9, y: 20, class: 'pchord' }, bar.chord));
-    svg.append(s('text', { x: W - 6, y: 20, 'text-anchor': 'end', class: 'pnum' }, i + 1));
+    svg.append(s('text', { x: W - 6, y: 20, 'text-anchor': 'end', class: 'pnum' }, barNo(score, i)));
     const head = s('rect', { x: left - 11, y: top - 13, width: 24, height: gap * (n - 1) + 26, rx: 12, class: 'phead' });
     svg.append(head);
     const marks = bar.notes.map((note) => {
       const x = left + note.t * bw; const y = top + (note.s - 1) * gap; const thumb = note.part === 'thumb';
       const mates = bar.notes.filter((m) => m.t === note.t && m.s > note.s);
       const stack = new Set(mates.filter((m) => m.r && m.r !== note.r).map((m) => m.r)).size;
-      const word = note.acc && !note.tech && bar.notes.some((m) => m.t === note.t && m.acc && m.s < note.s) ? null : tight ? shortWord(note) : techWord(note);
+      const word = !signOwner(note, bar.notes.filter((m) => m.t === note.t)) ? null : tight ? shortWord(note) : techWord(note);
       const g = s('g', { class: `mark mark-${thumb ? 'thumb' : 'finger'}` },
         thumb ? s('rect', { x: x - 9.5, y: y - 9.5, width: 19, height: 19, rx: 4 }) : s('circle', { cx: x, cy: y, r: 9.8 }),
-        s('text', { x, y: y + 4.6, 'text-anchor': 'middle', class: 'small' }, note.tech === 'x' ? 'x' : note.f),
+        s('text', { x, y: y + 4.6, 'text-anchor': 'middle', class: note.soft ? 'small tiny' : 'small' }, fretText(note)),
         word && s('text', { x, y: y - 12, 'text-anchor': 'middle', class: 'ptech' }, word),
         showL && note.l && note.f > 0 && s('text', { x: x + 14, y: word ? y + 11 : y - 4, 'text-anchor': 'middle', class: 'pfinger' }, note.l),
         showR && note.r && !mates.some((m) => m.r === note.r) && (isStroke(note.r) ? arrow(note.r, x, top + gap * (n - 1) + 23, 'arrow') : s('text', { x, y: top + gap * (n - 1) + 28 + stack * 13, 'text-anchor': 'middle', class: `ppick ppick-${thumb ? 'thumb' : 'finger'}` }, note.r)));
@@ -37,7 +37,7 @@ export function drawPage(score, { hands = 'both', width = 900, onBar }) {
       return { note, g };
     });
     if (showR) for (const m of bar.miss ?? []) svg.append(arrow(m.r, left + m.t * bw, top + gap * (n - 1) + 23, 'arrow pmiss'));
-    const btn = h('button', { class: 'pbar', type: 'button', 'aria-label': `Bar ${i + 1}${bar.chord ? ', ' + bar.chord : ''}. Loop it.`, onclick: () => onBar(i) }, svg);
+    const btn = h('button', { class: 'pbar', type: 'button', 'aria-label': `Bar ${barNo(score, i)}${bar.chord ? ', ' + bar.chord : ''}. Loop it.`, onclick: () => onBar(i) }, svg);
     root.append(btn);
     return { btn, head, marks };
   });

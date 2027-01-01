@@ -1,7 +1,7 @@
 // Web Audio output and the transport clock.
 import { renderPluck, renderDrum, renderTone } from './synth.js';
 import { midiToFreq } from '../music/theory.js';
-import { flatNotes, soundNotes, noteMidi, scoreBeats } from '../music/score.js';
+import { flatNotes, soundNotes, noteMidi, scoreBeats, paceAt } from '../music/score.js';
 import { GROOVES, drumHits, swingAt } from '../music/grooves.js';
 
 /** Thumb and pop ring brighter than a plucked bass string. */
@@ -53,19 +53,23 @@ export class Engine {
     return this.buffer(`${inst}${midi}${tone}${slap ? 'slap' : ''}`, (sr) => renderPluck(midiToFreq(midi), sr, { tone, dark: slap ? 0.3 : inst === 'bass' ? 0.62 : midi < 55 ? 0.42 : 0.3, seconds: tone === 'open' ? 3 : 0.9, seed: midi + 3 }));
   }
   /** voice identifies the physical string, so a new note stops the old one the way a real string does. */
-  pluck(midi, when = 0, { gain = 0.5, inst = 'guitar', tech = null, voice = null, hold = null, by = 0, from = 0, slap = false, sound = null } = {}) {
+  pluck(midi, when = 0, { gain = 0.5, inst = 'guitar', tech = null, voice = null, hold = null, by = 0, from = 0, slap = false, sound = null, len = 1, picked = false } = {}) {
     const ctx = this.ctx;
     const at = Math.max(when, ctx.currentTime);
     const src = ctx.createBufferSource();
     src.buffer = this.note(midi, inst, tech, slap, sound);
     const g = ctx.createGain();
     // Hammer-ons and pull-offs have no pick attack.
-    const soft = tech === 'h' || tech === 'p' || tech === '/' || tech === '\\' || tech === 'r';
+    const soft = !picked && (tech === 'h' || tech === 'p' || tech === '/' || tech === '\\' || tech === 'r');
     g.gain.setValueAtTime(soft ? 0.0001 : gain, at);
     if (soft) g.gain.exponentialRampToValueAtTime(gain * 0.75, at + 0.018);
     // Bends and slides move the pitch of a string that is already ringing.
     const rate = src.playbackRate;
-    if (by) { rate.setValueAtTime(1, at + 0.05); rate.exponentialRampToValueAtTime(2 ** (by / 12), at + 0.05 + 0.09 * by); }
+    if (tech === 'vib') rate.setValueCurveAtTime(SHAKE, at + 0.1, 1.6);
+    else if (tech === 'dip' || tech === 'dive') { // the arm goes down, and for a dip it comes back
+      const low = 2 ** (-(by || 1) / 12); rate.setValueAtTime(1, at + 0.06);
+      if (tech === 'dive') rate.linearRampToValueAtTime(low, at + Math.max(0.5, len)); else { rate.linearRampToValueAtTime(low, at + 0.2); rate.linearRampToValueAtTime(1, at + 0.38); }
+    } else if (by) { rate.setValueAtTime(1, at + 0.05); rate.exponentialRampToValueAtTime(2 ** (by / 12), at + 0.05 + 0.09 * by); }
     if (from) { rate.setValueAtTime(2 ** (from / 12), at); rate.exponentialRampToValueAtTime(1, at + 0.04 + 0.02 * Math.abs(from)); }
     src.connect(g); g.connect(this.bus);
     src.start(at);
@@ -93,6 +97,8 @@ export class Engine {
   }
 }
 
+/** A finger shaking a string: a quarter of a semitone either way, five and a half times a second, settling in and dying off. */
+const SHAKE = Float32Array.from({ length: 160 }, (_, i) => 2 ** ((0.25 * Math.sin((i / 100) * 5.5 * 2 * Math.PI) * Math.min(1, i / 30, (159 - i) / 40)) / 12));
 const AHEAD = 0.14;
 /** Fast enough for a bluegrass breakdown counted in quarter notes. */
 export const MAX_BPM = 280;
@@ -140,6 +146,9 @@ export class Player {
     this.bpm = Math.min(MAX_BPM, Math.max(30, Math.round(bpm)));
     this.emit('tempo');
   }
+  /** Pieces can change tempo on the way. The dial sets the speed they start at. */
+  rateAt(beat) { return this.score ? paceAt(this.score, beat) : 1; }
+  get topRate() { return Math.max(1, ...(this.score?.pace ?? []).map(([, r]) => r)); }
   seek(beat) {
     if (this.playing) return;
     this.rest = Math.min(this.loop[1] - 0.01, Math.max(this.loop[0], beat));
@@ -183,7 +192,7 @@ export class Player {
       const b0 = this.cursor;
       const end = b0 < this.gate ? this.gate : this.loop[1];
       const b1 = Math.min(end, (Math.floor(b0 / step + 1e-6) + 1) * step);
-      const spb = 60 / this.bpm;
+      const spb = 60 / (this.bpm * this.rateAt(Math.max(b0, this.gate))); // the count-in is at the speed of what follows
       this.schedule(b0, b1, this.clock, spb);
       this.slices.push({ t0: this.clock, t1: this.clock + (b1 - b0) * spb, b0, spb, lap: this.lap });
       if (this.slices.length > 60) this.slices.splice(0, 20);
@@ -222,7 +231,7 @@ export class Player {
       // A strum is many strings, so each one is quieter. Picked lines stop when the written note does; chords ring on.
       const line = score.hand === 'pick' || score.hand === 'hybrid';
       const base = score.inst === 'bass' ? 0.8 : n.sweep ? 0.5 * Math.sqrt(2 / n.sweep) : thumb && !line ? 0.46 : n.voice === 'melody' || line ? 0.62 : 0.5;
-      e.pluck(noteMidi(score, n), felt(n.at) + (n.lag ?? 0) + (score.behind ?? 0), { sound: score.sound, gain: base * (n.acc ? 1.35 : 1), inst: score.inst, tech: n.tech, voice: 'me' + n.s, slap: isSlapped(score, n), by: n.by ?? 0, from: n.from ?? 0, hold: score.inst === 'bass' ? n.d * spb * 0.92 : line || n.cut ? n.d * spb : null });
+      e.pluck(noteMidi(score, n), felt(n.at) + (n.lag ?? 0) + (score.behind ?? 0), { sound: score.sound, gain: base * (n.acc ? 1.35 : n.soft ? 0.45 : 1), inst: score.inst, tech: n.tech, len: n.d * spb, picked: n.grace !== undefined, voice: 'me' + n.s, slap: isSlapped(score, n), by: n.by ?? 0, from: n.from ?? 0, hold: score.inst === 'bass' ? n.d * spb * 0.92 : line || n.cut ? n.d * spb : null });
     }
   }
   /** Where the ear is right now. counting is how many beats remain before the music starts, or 0. */

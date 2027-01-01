@@ -11,6 +11,8 @@ import { MAX_FILE, readTextFile } from '../music/textfile.js';
 import { rhythmButton, showWhenFree, timedSong } from './rhythm.js';
 import { annotate } from '../music/fingering.js';
 import { coachProblem } from '../coach/coach.js';
+import { isLearned } from '../coach/plan.js';
+import { sectionId } from '../music/sections.js';
 
 const EXAMPLE = `[Verse]
 G        C        G        G
@@ -21,6 +23,12 @@ or paste a six-line tab instead`;
 export function songsView(app) {
   const { inst, store } = app;
   const list = h('ul', { class: 'songs' }); const own = h('ul', { class: 'songs' }); const tracks = h('ul', { class: 'songs' });
+  /** ". 13 sections, 2 at full speed" */
+  function inSections(x) {
+    const item = app.find(x.id); if (!item?.sections) return ''; const progress = store.data.progress[inst]; const n = item.sections.length;
+    const done = item.sections.filter((s, i) => isLearned(progress[sectionId(item.base, s.n)], { goal: item.goals[i] })).length;
+    return `. ${n} sections${done ? `, ${done === n ? 'all' : done} at full speed` : ''}`;
+  }
   function draw() {
     const row = (id, title, meta, extra) => h('li', {}, h('button', { type: 'button', class: 'song', onclick: () => app.open(id) }, h('strong', {}, title), h('span', {}, meta)), extra);
     const mine = store.songs.filter((x) => x.kind === 'chart' || x.inst === inst);
@@ -28,7 +36,7 @@ export function songsView(app) {
     const shelf = app.course.level === 'advanced' ? [...SONGS].sort((a, b) => b.level - a.level) : SONGS;
     own.hidden = !mine.length;
     if (inst === 'bass') fill(tracks, [...TRACKS].sort((a, b) => levelFor(a, app.course) - levelFor(b, app.course)).map((x) => row(songRef(x, app.course), x.title, `${GROOVES[x.groove].name}. ${level[levelFor(x, app.course)]}, ${x.key.join(' ')}, ${x.bpm} beats a minute.${x.credit.startsWith('Remix') ? ` ${x.credit}.` : ''}`)));
-    fill(own, mine.map((x) => row(x.id, x.title, x.kind === 'chart' ? `Your chord chart, ${x.chords.length} bars` : x.kind === 'coach' ? 'Written by the coach' : 'Your tab', h('button', { type: 'button', class: 'quiet', 'aria-label': `Remove ${x.title}`, onclick: () => { store.removeSong(x.id); draw(); app.toast(`Removed ${x.title}.`, { action: ['Undo', () => { store.addSong(x); draw(); }] }); } }, 'Remove'))));
+    fill(own, mine.map((x) => row(x.id, x.title, x.kind === 'chart' ? `Your chord chart, ${x.chords.length} bars` : `${x.kind === 'coach' ? 'Written by the coach' : x.credit ?? 'Your tab'}${inSections(x)}`, h('button', { type: 'button', class: 'quiet', 'aria-label': `Remove ${x.title}`, onclick: () => { store.removeSong(x.id); draw(); app.toast(`Removed ${x.title}.`, { action: ['Undo', () => { store.addSong(x); draw(); }] }); } }, 'Remove'))));
     fill(list, shelf.map((x) => row(songRef(x, app.course), x.title, [`${x.credit}. ${level[x.level]}, key of ${x.key}, ${x.bpm} beats a minute.`, inst === 'guitar' && ` ${x.ways.map((w, i) => (i ? WAYS[w].toLowerCase() : WAYS[w])).join(', ')}.`])));
   }
   draw();
@@ -87,7 +95,7 @@ export function songsView(app) {
     const song = { id: newId(), title: named() || (ready.kind === 'tab' ? 'Imported tab' : 'Chord chart'), bpm: Math.min(220, Math.max(40, Number(bpm.value) || 90)), ...ready, ...(ready.kind === 'chart' ? { pattern: pattern.value } : {}), ...beatNow() };
     store.addSong(song);
     if (song.kind === 'tab' && song.inst !== inst) app.setInstrument(song.inst);
-    app.open(song.id);
+    app.openItem(app.find(song.id));
   }
 
   // --- a tab saved as a file ---
@@ -123,7 +131,7 @@ export function songsView(app) {
     try {
       const { score, tip, checked } = await app.coach.compose(ask.value, inst, app.levelWords(), busy.signal, app.course.id);
       const song = store.addSong({ id: 'u' + Date.now().toString(36), kind: 'coach', inst, title: score.title, bpm: score.bpm, note: tip, score, ...(asked ? { beat: asked } : {}), warn: checked.dropped || checked.outside ? `Checked by the app: ${[checked.dropped && `${checked.dropped} impossible note${checked.dropped === 1 ? '' : 's'} removed`, checked.outside && `${checked.outside} of ${checked.total} notes outside ${checked.key}, which may be on purpose`].filter(Boolean).join(', ')}.` : null });
-      app.open(song.id);
+      app.openItem(app.find(song.id));
     } catch (e) { askSay.textContent = busy.signal.aborted ? 'Stopped.' : coachProblem(e); }
     busy = null; askGo.textContent = 'Write it';
   }

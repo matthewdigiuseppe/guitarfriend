@@ -12,6 +12,7 @@ import { flatNotes, isSlur, isStroke, scoreBeats } from './score.js';
 
 const FINGERS = ['1', '2', '3', '4'];
 const TRAVEL = 0.2; const RELEASE = 0.12; // seconds
+const REACH = 2.6; // frets a finger can be away from where the hand puts it
 const clamp = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x));
 const ease = (x) => { const u = clamp(x); return u * u * (3 - 2 * u); };
 const mix = (a, b, u) => a + (b - a) * u;
@@ -123,9 +124,21 @@ export function planHands(score, from = 0, to = scoreBeats(score)) {
     if (own.length) x.pos = own.reduce((a, b) => (often(b) > often(a) ? b : a));
   });
   const right = { p: [], i: [], m: [], a: [] }; const strokes = [];
+  const brush = score.inst === 'guitar' && (score.hand ?? 'fingers') === 'fingers'; // no pick in this hand: the thumb sweeps the strum
   for (const n of notes) {
     if (isSlur(n) || !n.r) continue;
-    if (!isStroke(n.r)) { const list = right[n.r]; if (list && list.at(-1)?.from !== n.at) list.push({ from: n.at, s: n.s, acc: Boolean(n.acc) }); continue; }
+    if (!isStroke(n.r)) {
+      const list = right[n.r]; const had = list?.at(-1);
+      if (list && had?.from !== n.at) list.push({ from: n.at, s: n.s, acc: Boolean(n.acc) });
+      else if (brush && n.r === 'p') { const on = [had.s, had.end ?? had.s, n.s]; had.s = Math.max(...on); had.end = Math.min(...on); } // the thumb goes through two or three strings at once
+      continue;
+    }
+    if (brush) {
+      const had = right.p.at(-1); const down = n.r === 'd';
+      if (had?.from !== n.at) right.p.push({ from: n.at, s: n.s, end: n.s, acc: Boolean(n.acc) });
+      else if (had.end !== undefined) { const hi = Math.max(had.s, had.end, n.s); const lo = Math.min(had.s, had.end, n.s); had.s = down ? hi : lo; had.end = down ? lo : hi; }
+      continue;
+    }
     const last = strokes.at(-1);
     if (last?.from === n.at) { last.hi = Math.max(last.hi, n.s); last.lo = Math.min(last.lo, n.s); } else strokes.push({ from: n.at, dir: n.r, hi: n.s, lo: n.s });
   }
@@ -152,14 +165,23 @@ function handSpot(plan, t, sec) {
   return mix(a.pos, b.pos, need > 0 ? ease((t - (b.from - need)) / need) : 0);
 }
 
+/** The beat at which the hand sets off for a place where this finger cannot reach the fret it holds. */
+function handLeaves(plan, g, hold, sec) {
+  if (!plan.spots.length || g === 'T') return Infinity;
+  const turn = hold.last < plan.from - E ? plan.len : 0; const [a, b] = around(plan.spots, hold.last + turn, plan.len);
+  if (Math.abs(hold.f - (b.pos + Number(g) - 1)) <= REACH) return Infinity;
+  return Math.max(mix(hold.last, b.from - turn, 0.5), b.from - turn - Math.min(TRAVEL * 1.3 * sec, (b.from - a.from) * 0.6));
+}
+
 function finger(plan, g, t, sec, pos) {
   const list = plan.left[g]; const home = pos + Number(g) - 1;
   if (!list.length) return { s: plan.inst === 'bass' ? 2.5 : 3, top: null, f: home, lift: 1, down: false, used: false, to: null };
   const [a, b] = around(list, t, plan.len); const travel = TRAVEL * sec; const rel = RELEASE * sec;
   const stay = { s: a.s, top: a.top, f: a.f, lift: a.light ? 0.25 : 0, down: true, used: true, to: null, light: a.light };
   const near = same(a, b) && b.from - a.to < E;
+  const gone = handLeaves(plan, g, a, sec); // no finger stays behind when the hand goes somewhere else
   // Leave in time to arrive, but never before the last note here has had its moment.
-  const off = near ? Infinity : Math.min(Math.max(a.to, a.last), Math.max(b.from - travel, mix(a.last, b.from, 0.5)));
+  const off = near ? Infinity : Math.min(Math.max(a.to, a.last), Math.max(b.from - travel, mix(a.last, b.from, 0.5)), gone);
   if (t < off - E) return stay;
   const gap = b.from - off; const target = { s: b.s, top: b.top, f: b.f };
   if (gap <= travel + rel) {
@@ -180,8 +202,8 @@ function plucker(plan, g, t, sec) {
   const since = t - a.from; const until = b.from - t; let k = 0;
   if (since < after) { const u = since / after; k = u < 0.25 ? Math.sin((u / 0.25) * Math.PI * 0.5) : 1 - ease((u - 0.25) / 0.75); }
   else if (until < before) { const u = 1 - until / before; k = u < 0.6 ? -ease(u / 0.6) : -1 + ((u - 0.6) / 0.4) ** 2; }
-  const swap = Math.max(gap - after - before, E);
-  return { s: mix(a.s, b.s, ease((since - after) / swap)), k, hit: Math.exp(-since / (0.16 * sec)), used: true };
+  const swap = Math.max(gap - after - before, E); const end = a.end ?? a.s; const sweep = Math.min(0.1 * sec, after);
+  return { s: since < sweep ? mix(a.s, end, since / sweep) : mix(end, b.s, ease((since - after) / swap)), k, hit: Math.exp(-since / (0.16 * sec)), used: true };
 }
 
 function pickAt(plan, t, sec) {

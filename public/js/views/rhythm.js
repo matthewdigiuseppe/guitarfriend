@@ -34,7 +34,7 @@ export function rhythmButton(app, { id, label, ask, done, say }) {
 
 /** Opens a song Claude has finished with, unless the player has moved on or is in the middle of a run. */
 export function showWhenFree(app, el, song) {
-  const open = () => { if (song.inst !== app.inst) app.setInstrument(song.inst); app.open(song.id); };
+  const open = () => { if (song.inst !== app.inst) app.setInstrument(song.inst); app.openItem(app.find(song.id)); };
   if (el.isConnected && !app.player.playing) open();
   else app.toast(`Claude has worked out the rhythm of ${song.title}.`, { action: ['Open', open] });
 }

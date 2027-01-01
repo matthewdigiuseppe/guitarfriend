@@ -3,7 +3,7 @@
 // Nothing here is guessed by a language model: every suggestion can be traced to a cost below.
 import { parseChord } from './theory.js';
 import { chordShape } from './shapes.js';
-import { isSlur } from './score.js';
+import { barNo, isSlur } from './score.js';
 
 const FINGER_COST = [0, 0, 0.1, 0.25, 0.7]; // index is free, little finger is not
 
@@ -27,10 +27,11 @@ export function handShapes(notes, inst = 'guitar') {
         if (n.f > prev.f && g <= prevFinger) continue;
         if (n.f === prev.f && g < prevFinger) continue;
         if (n.f === prev.f && g === prevFinger) {
-          // a barre: nothing underneath may need to ring open
+          // a barre: nothing underneath may need to ring open, or be held at a lower fret
           const lo = Math.min(n.s, ...fretted.slice(0, i).filter((_, k) => used[k] === g).map((x) => x.s));
           const hi = Math.max(n.s, ...fretted.slice(0, i).filter((_, k) => used[k] === g).map((x) => x.s));
           if ([...openStrings].some((s) => s > lo && s < hi)) continue;
+          if (fretted.slice(0, i).some((x) => x.f < n.f && x.s > lo && x.s < hi)) continue;
           if (g === 2 || g === 4) continue;
         }
       }
@@ -361,9 +362,9 @@ const FINGER_WORD = { T: 'thumb, over the top,', 1: 'index', 2: 'middle', 3: 'ri
 /** Plain-language summary of what the engine found, for the coach line and for speech. */
 export function explain(annotated) {
   const { hardest, impossible, stretch } = annotated.report;
-  if (impossible.length) return `Bar ${impossible[0].bar + 1} asks for a stretch I can't find a fingering for. The tab may be wrong there, or it needs a capo or another tuning.`;
+  if (impossible.length) return `Bar ${barNo(annotated, impossible[0].bar)} asks for a stretch I can't find a fingering for. The tab may be wrong there, or it needs a capo or another tuning.`;
   if (!hardest || hardest.cost < 0.8) return `The left hand barely moves here. Put all your attention on the ${annotated.hand === 'strum' ? 'strumming' : 'picking'} hand.`;
-  const bar = hardest.bar + 1;
+  const bar = barNo(annotated, hardest.bar);
   const change = hardest.from && hardest.to && hardest.from !== hardest.to ? `the change from ${hardest.from} to ${hardest.to}` : 'the left-hand move';
   return `The hardest spot is bar ${bar}: ${change}.${stretch ? ' There is a real stretch in this piece, so warm up first.' : ''}`;
 }

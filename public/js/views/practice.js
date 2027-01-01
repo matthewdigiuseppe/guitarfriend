@@ -3,14 +3,15 @@ import { h, fill, calm } from '../ui/dom.js';
 import { Stage } from '../ui/stage.js';
 import { Hands } from '../ui/hands.js';
 import { Walk } from '../ui/walk.js';
-import { walkSteps } from '../coach/walk.js';
+import { hardBars, walkSteps } from '../coach/walk.js';
 import { heldShapes } from '../music/motion.js';
 import { drawPage } from '../ui/page.js';
 import { chordBox, drawNeck, describeShape } from '../ui/neck.js';
 import { knob, blade, toggle, choice } from '../ui/controls.js';
 import { annotate, refret, explain, fingerWord } from '../music/fingering.js';
 import { freshProgress, grade, isLearned } from '../coach/plan.js';
-import { scoreBeats } from '../music/score.js';
+import { scoreBeats, barNo } from '../music/score.js';
+import { sectionId } from '../music/sections.js';
 import { MAX_BPM } from '../audio/engine.js';
 import { GROOVES } from '../music/grooves.js';
 import { KEYS, TUNINGS, neckPositions, pitchClass, scaleNotes } from '../music/theory.js';
@@ -93,6 +94,7 @@ export function practiceView(app, item, block) {
   // --- transport ---
   const playBtn = h('button', { class: 'play', type: 'button', id: 'play', onclick: () => player.toggle() }, 'Play');
   const bpmOut = h('output', { class: 'bpm', for: 'tempo' });
+  const perMinute = h('span', {}, 'beats a minute');
   const tempoKnob = knob({ label: 'Tempo', min: 30, max: MAX_BPM, value: player.bpm, oninput: (v) => player.setBpm(v), text: (v) => `${v} beats a minute` });
   const speeds = [50, 75, 100].map((p) => h('button', { type: 'button', class: 'speed', 'aria-label': `${p} percent of full speed`, onclick: () => app.run({ type: 'speed', percent: p }) }, `${p}%`));
   const partsSwitch = solo
@@ -120,14 +122,14 @@ export function practiceView(app, item, block) {
 
   // --- loop strip ---
   const strip = h('div', { class: 'strip', role: 'group', 'aria-label': 'Bars. Tap one to loop it, tap another to stretch the loop.' });
-  const whole = h('button', { type: 'button', class: 'whole', onclick: () => { picked = null; player.setLoop(null); } }, 'Whole tune');
+  const whole = h('button', { type: 'button', class: 'whole', onclick: () => { picked = null; player.setLoop(null); } }, item.span ? 'Whole section' : 'Whole tune');
   function loopTap(i) {
     if (picked === null || !player.looped) { picked = i; player.setLoop(i, i); }
     else { player.setLoop(Math.min(picked, i), Math.max(picked, i)); picked = null; }
   }
   function drawStrip() {
     let last = null;
-    fill(strip, score.bars.map((b, i) => { const c = b.chord !== last ? b.chord : null; last = b.chord; return h('button', { type: 'button', 'aria-label': `Bar ${i + 1}${b.part ? ', ' + b.part : ''}${b.chord ? ', ' + b.chord : ''}`, onclick: () => loopTap(i) }, h('b', {}, i + 1, b.part && ` ${b.part}`), h('span', {}, c ?? '')); }));
+    fill(strip, score.bars.map((b, i) => { const c = b.chord !== last ? b.chord : null; last = b.chord; return h('button', { type: 'button', 'aria-label': `Bar ${barNo(score, i)}${b.part ? ', ' + b.part : ''}${b.chord ? ', ' + b.chord : ''}`, onclick: () => loopTap(i) }, h('b', {}, barNo(score, i), b.part && !item.span && ` ${b.part}`), h('span', {}, c ?? '')); }));
   }
 
   // --- hand panel ---
@@ -143,11 +145,12 @@ export function practiceView(app, item, block) {
     // A lick is a path through a scale, so show the rest of the scale around it.
     if (item.lick) for (const m of neckPositions(TUNINGS[inst], scaleNotes(...item.key), lo, hi)) if (!seen.has(`${m.s}-${m.f}`)) marks.push({ s: m.s, f: m.f, label: '', kind: 'ghost' });
     fill(hand,
-      h('div', { class: 'hand-top' }, h('h2', {}, b.chord ? `Bar ${bar + 1}, ${b.chord}` : `Bar ${bar + 1}`), boxes.length > 0 && h('button', { type: 'button', class: 'quiet', onclick: () => app.showChord(boxes[0].name) }, 'Other ways to hold it')),
-      h('div', { class: 'hand-body' }, boxes.length > 0 && h('div', { class: 'boxes' }, boxes.map((x) => chordBox({ ...x.shape, name: x.name }))), h('div', { class: 'hand-neck' }, drawNeck({ inst, from: lo, to: hi, marks, width: Math.max(280, Math.min(620, hand.clientWidth - (innerWidth > 620 ? 170 * boxes.length : 0) || 560)), rowH: inst === 'bass' ? 40 : 32, label: `Where bar ${bar + 1} sits on the neck, with left-hand fingers` }))),
+      h('div', { class: 'hand-top' }, h('h2', {}, b.chord ? `Bar ${barNo(score, bar)}, ${b.chord}` : `Bar ${barNo(score, bar)}`), boxes.length > 0 && h('button', { type: 'button', class: 'quiet', onclick: () => app.showChord(boxes[0].name) }, 'Other ways to hold it')),
+      h('div', { class: 'hand-body' }, boxes.length > 0 && h('div', { class: 'boxes' }, boxes.map((x) => chordBox({ ...x.shape, name: x.name }))), h('div', { class: 'hand-neck' }, drawNeck({ inst, from: lo, to: hi, marks, width: Math.max(280, Math.min(620, hand.clientWidth - (innerWidth > 620 ? 170 * boxes.length : 0) || 560)), rowH: inst === 'bass' ? 40 : 32, label: `Where bar ${barNo(score, bar)} sits on the neck, with left-hand fingers` }))),
       h('p', { class: 'say' }, shape ? describeShape(b.chord, shape.frets, shape.fingers) : handWords(b)));
   }
   function handWords(b) {
+    if (!b.notes.length) return 'Nothing to play here. Let what is ringing ring.';
     const used = [...new Set(b.notes.filter((n) => n.f > 0 && n.l).map((n) => `${fingerWord(n.l)} on fret ${n.f}`))];
     return used.length ? `Left hand: ${used.join(', ')}.` : 'All open strings. Your left hand can rest, lightly touching the strings you are not playing.';
   }
@@ -156,10 +159,12 @@ export function practiceView(app, item, block) {
   const verdict = h('p', { class: 'verdict', role: 'status' });
   const pips = h('span', { class: 'pips', role: 'img' });
   function rate(mark) {
+    const was = progress();
     const { progress: p, message } = grade(progress(), item, mark, Date.now(), player.looped ? null : ranAt); // one bar played fast says nothing about the whole piece
-    store.setProgress(inst, item.id, p);
+    store.setProgress(inst, item.id, p); drawSections();
     if (player.playing) player.stop();
-    player.setBpm(p.bpm); verdict.textContent = message; app.speak(message); drawPips(); rating.classList.remove('ask');
+    const more = item.span && sb < many && p.proven !== false && isLearned(p, item) && !isLearned(was, item) ? `${message} Now ${sa === sb ? `add section ${sb + 1}` : `on to section ${sb + 1}`}.` : message;
+    player.setBpm(p.bpm); verdict.textContent = more; app.speak(more); drawPips(); rating.classList.remove('ask');
   }
   // The tempo of the last run, which is not always the working speed.
   let ranAt = null;
@@ -169,7 +174,8 @@ export function practiceView(app, item, block) {
     h('div', { class: 'rate-b' }, [['easy', 'Too easy'], ['clean', 'Clean'], ['shaky', 'Shaky'], ['lost', 'Lost it']].map(([m, t]) => h('button', { type: 'button', id: `rate-${m}`, onclick: () => rate(m) }, t))), item.course && (inst === 'guitar' || item.adv) && h('button', { type: 'button', class: 'quiet', id: 'known', onclick: () => app.known() }, 'I know this one'), verdict);
 
   // --- coach words ---
-  const tip = explain(score);
+  // Where the writer named the hard bars, the button loops those, so the tip points at them too.
+  const tip = item.hard ? `The hard part is ${item.hard[0] === item.hard[1] ? `bar ${item.hard[0]}` : `bars ${item.hard[0]} to ${item.hard[1]}`}.${score.report.stretch ? ' There is a real stretch in this section, so warm up first.' : ''}` : explain(score);
   const reading = inst === 'guitar' && ({
     strum: `An arrow down is a stroke toward the floor, an arrow up comes back.${score.bars.some((b) => b.miss) ? ' A pale arrow is a stroke that misses the strings.' : ''}`,
     pick: 'An arrow down is a pick stroke toward the floor, an arrow up comes back. No arrow means the left hand makes the note.',
@@ -178,7 +184,7 @@ export function practiceView(app, item, block) {
   const every = score.bars.flatMap((b) => b.notes);
   const slurs = ['h', 'p', 'b', 'r'].filter((t) => every.some((n) => n.tech === t));
   const thumbed = inst === 'bass' && every.some((n) => n.r === 'p'); const others = [['i', 'index'], ['m', 'middle']].filter(([r]) => every.some((n) => n.r === r)).map(([r, w]) => `${r} is the ${w} finger`);
-  const signs = [reading, thumbed && `Under the notes, ${['p is the thumb', ...others].join(', ').replace(/, ([^,]*)$/, ' and $1')}.`, inst === 'bass' && every.some((n) => n.tech === 'x') && 'x is a dead note: a click with no pitch.', (inst === 'guitar' || item.adv) && slurs.length > 0 && `Where notes sit close together, words shrink to letters: ${slurs.map((t) => ({ h: 'h is hammer', p: 'p is pull', b: 'b2 is a bend of two frets', r: 'r is release' })[t]).join(', ')}.`, every.some((n) => n.tech === 'o') && '“harm” is a harmonic: touch the string twelve frets above the one you are holding.', every.some((n) => n.tech === 'r') && '“release” lets the bend back down without picking again.', every.some((n) => n.l === 'T') && 'T is your left thumb, hooked over the top of the neck.', item.lick && 'On the neck, the pale dots without a number are the rest of the scale.'].filter(Boolean).join(' ');
+  const signs = [reading, thumbed && `Under the notes, ${['p is the thumb', ...others].join(', ').replace(/, ([^,]*)$/, ' and $1')}.`, inst === 'bass' && every.some((n) => n.tech === 'x') && 'x is a dead note: a click with no pitch.', (inst === 'guitar' || item.adv) && slurs.length > 0 && `Where notes sit close together, words shrink to letters: ${slurs.map((t) => ({ h: 'h is hammer', p: 'p is pull', b: every.some((n) => n.tech === 'b' && n.by === 2) ? 'b2 is a bend of two frets' : 'b1 is a bend of one fret', r: 'r is release' })[t]).join(', ')}.`, every.some((n) => n.tech === 'o') && '“harm” is a harmonic: touch the string twelve frets above the one you are holding.', every.some((n) => n.tech === 'r') && '“release” lets the bend back down without picking again.', every.some((n) => n.soft) && 'A fret in brackets is a ghost note: hardly played.', every.some((n) => n.grace !== undefined) && '“3/” over a note is a grace note: pick fret 3 and slide up at once.', every.some((n) => n.tech === 'b' && n.by < 1) && 'b½ is a quarter-tone bend, half a fret: just enough to sound sour.', every.some((n) => ['dip', 'dive'].includes(n.tech)) && '“dip” pushes the vibrato arm down a half step and lets it back. “dive” lets the last chord sink. With no arm, let them ring.', every.some((n) => n.tech === 'vib') && '“~” or “shake” is vibrato.', (!score.hand || score.hand === 'fingers') && inst === 'guitar' && every.some((n) => n.r === 'd') && 'An arrow down is a strum toward the floor, with the thumb.', every.some((n) => n.l === 'T') && 'T is your left thumb, hooked over the top of the neck.', item.lick && 'On the neck, the pale dots without a number are the rest of the scale.'].filter(Boolean).join(' ');
   // A pasted tab can go to Claude for its rhythm now, or again with a hint.
   const pasted = item.song?.kind === 'tab' && item.song.text && app.coach.provider ? item.song : null;
   const hint = h('input', { id: 'rhythm-hint', type: 'text', maxlength: 300, placeholder: 'It’s a slow shuffle, bar 1 is a pickup', autocomplete: 'off' });
@@ -215,6 +221,7 @@ export function practiceView(app, item, block) {
 
   function playAs(way) {
     const to = item.ways?.find((w) => w.way === way);
+    if (!to && item.span) return 'Go to the whole piece to change that.';
     if (!to) return item.ways ? 'This one is not written out that way.' : 'Lessons come one way only. Open a song and ask again.';
     if (way !== item.way) app.openItem(app.find(to.id) ?? item, block);
     return to.name;
@@ -237,14 +244,35 @@ export function practiceView(app, item, block) {
     ? [choice({ id: 'lick-key', label: 'Key', options: item.keys.map((k) => [k, keyName(k, item.key[1])]), value: item.keys[nowIn], onchange: toKey }).el, h('button', { type: 'button', id: 'next-key', onclick: () => app.run({ type: 'nextKey' }) }, 'Next key')]
     : h('p', {}, `In ${item.key[0]} only, because it uses open strings.`));
 
+  // --- sections of a long piece ---
+  const [sa, sb] = item.span ?? [0, 0]; const many = item.sections?.length ?? 0; const sectionRow = h('div', { class: 'sections', role: 'group', 'aria-label': 'Sections of this piece' });
+  const nameOf = (x) => x.name ?? `Bars ${x.from + 1} to ${x.to + 1}`;
+  function toSection(a, b = a) {
+    if (!many) return 'This piece is short enough to learn in one go.';
+    if (a < 1 || b > many || b < a) return `There are ${many} sections.`;
+    const to = app.find(sectionId(item.base, a, b)); app.openItem(to, null); // the plan for the day goes on from the Today screen
+    return a === b ? `Section ${a}${to.sections[a - 1].name ? `, ${to.sections[a - 1].name}` : ''}.` : `Sections ${a} to ${b}.`;
+  }
+  function wholePiece() { app.openItem(app.find(item.base), null); return 'The whole piece.'; }
+  function drawSections() {
+    if (!many) return;
+    const at = (id, goal) => { const p = store.data.progress[inst][id]; return p?.runs ? (isLearned(p, { goal }) ? 'done' : 'begun') : ''; };
+    const chip = (id, goal, on, name, bars, go) => h('button', { type: 'button', 'aria-pressed': String(on), class: at(id, goal), 'aria-label': `${name}, ${bars}${{ done: ', at full speed', begun: ', started' }[at(id, goal)] ?? ''}`, onclick: go }, h('b', {}, name), h('span', {}, bars));
+    fill(sectionRow,
+      chip(item.base, item.wholeGoal ?? item.goal, !item.span, 'The whole piece', `${item.sections.at(-1).to + 1} bars`, wholePiece),
+      item.sections.map((x) => chip(sectionId(item.base, x.n), item.goals[x.n - 1], x.n >= sa && x.n <= sb, x.name ? `${x.n}. ${x.name}` : `Section ${x.n}`, `Bars ${x.from + 1} to ${x.to + 1}`, () => toSection(x.n))),
+      item.span && sb < many && h('button', { type: 'button', class: 'join', id: 'join-next', onclick: () => app.run({ type: 'section', join: true }) }, `Add section ${sb + 1}`));
+    sectionRow.querySelector('[aria-pressed=true]')?.scrollIntoView({ block: 'nearest', inline: 'center' });
+  }
+
   const el = h('div', { class: 'practice' },
     h('div', { class: 'title' }, h('button', { type: 'button', class: 'backb', 'aria-label': 'Back', onclick: () => app.run({ type: 'back' }) }, '‹'), h('h1', {}, item.title), showB, block && h('span', { class: 'inlays', role: 'img', 'aria-label': `Block ${block.index + 1} of ${block.total}` }, Array.from({ length: block.total }, (_, i) => h('i', { class: i < block.index ? 'done' : i === block.index ? 'now' : '' })))),
     item.ways?.length > 1 && h('div', { class: 'ways', role: 'group', 'aria-label': 'How to play it' }, item.ways.map((w) => h('button', { type: 'button', 'aria-pressed': String(w.way === item.way), onclick: () => playAs(w.way) }, w.name))),
-    keyRow,
+    keyRow, many > 0 && sectionRow,
     stageBox, pageBox, handsBox,
     h('div', { class: 'plate' },
       h('div', { class: 'plate-blade' }, partsSwitch.el),
-      h('div', { class: 'plate-tempo' }, h('button', { type: 'button', class: 'step', 'aria-label': 'Slower', onclick: () => player.setBpm(player.bpm - 4) }, '−'), tempoKnob.el, h('button', { type: 'button', class: 'step', 'aria-label': 'Faster', onclick: () => player.setBpm(player.bpm + 4) }, '+'), h('div', { class: 'readout' }, bpmOut, h('span', {}, 'beats a minute'))),
+      h('div', { class: 'plate-tempo' }, h('button', { type: 'button', class: 'step', 'aria-label': 'Slower', onclick: () => player.setBpm(player.bpm - 4) }, '−'), tempoKnob.el, h('button', { type: 'button', class: 'step', 'aria-label': 'Faster', onclick: () => player.setBpm(player.bpm + 4) }, '+'), h('div', { class: 'readout' }, bpmOut, perMinute)),
       h('div', { class: 'plate-speeds', role: 'group', 'aria-label': 'Speed' }, speeds),
       playBtn),
     h('div', { class: 'under' }, h('div', { class: 'striprow' }, h('div', { class: 'stripwrap' }, strip), whole), h('details', { class: 'more', open: innerWidth >= 900 }, h('summary', {}, 'Tab and sound settings'), h('div', { class: 'opts' }, beatT.el, !solo && bandT.el, clickT.el, countT.el, watchT.el, layoutT.el, handsT.el, zoomRow, h('span', { class: 'volume' }, volume.el, h('span', {}, 'Volume'))))),
@@ -257,6 +285,9 @@ export function practiceView(app, item, block) {
     loop() { const [a, b] = player.loop.map((x) => x / score.beats); [...strip.children].forEach((c, i) => c.classList.toggle('in', player.looped && i >= a && i < b)); whole.disabled = !player.looped; },
     blocked() { app.toast('The browser is holding back sound. Tap Play once and it will start.'); playBtn.textContent = 'Play'; },
   };
+  // Bars are asked for by the number on the page, which in a section does not start at one.
+  const here = (c) => { const f = score.first ?? 0; const a = c.from - 1 - f; return a < 0 || a >= score.bars.length ? null : [a, Math.min(c.to - 1 - f, score.bars.length - 1)]; };
+  const noBar = () => (item.span ? `This is bars ${barNo(score, 0)} to ${barNo(score, score.bars.length - 1)}.` : `There are only ${score.bars.length} bars.`);
   const off = player.on((e) => ui[e.type]?.(e));
   let raf = 0; let lastSeen = null; let wide = 0;
   const ro = new ResizeObserver(() => { if (layout === 'page' && pageBox.clientWidth && Math.abs(pageBox.clientWidth - wide) > 8) { wide = pageBox.clientWidth; drawPageBox(); } });
@@ -266,6 +297,7 @@ export function practiceView(app, item, block) {
     const { beat, counting } = player.position();
     const at = Math.min(score.bars.length - 1, Math.max(0, Math.floor((counting ? player.rest : beat) / score.beats + 1e-6)));
     if (at !== shownBar) { drawHand(at); [...strip.children].forEach((c, i) => c.classList.toggle('at', i === at)); }
+    if (score.pace) { const r = player.rateAt(counting ? player.rest : beat); const t = r === 1 ? 'beats a minute' : `${Math.round(player.bpm * r)} here`; if (perMinute.textContent !== t) perMinute.textContent = t; }
     if (layout === 'page') page?.update(counting ? player.rest : beat, player.playing);
     if (block && player.playing && !counting && !walk) {
       if (lastSeen) playedBeats += (performance.now() - lastSeen) / 1000;
@@ -275,9 +307,9 @@ export function practiceView(app, item, block) {
   };
 
   return {
-    el, get hints() { return walk ? ['next', 'again', 'stop', 'play', 'slower', 'faster', 'back'] : ['play', 'show me how', 'slower', 'half speed', ...(item.keys?.length > 1 ? ['next key', 'play it in A'] : []), score.bars.length > 1 ? 'loop bar 2' : 'loop off', solo ? 'band off' : score.hand === 'strum' ? 'just the bass' : 'just the thumb', ...(item.ways ?? []).filter((w) => w.way !== item.way).map((w) => ({ fingers: 'fingerpick it', strum: 'strum it', pick: 'pick the melody', easy: 'simple part', full: 'full part' })[w.way]).filter(Boolean), ...(inst === 'bass' ? ['next beat'] : []), 'clean', 'too easy', 'the hard part']; },
-    context: () => ({ piece: item.title, instrument: inst, ...(item.lick ? { built_from_scale: item.key.join(' ') } : {}), technique: { strum: 'strumming with a pick', pick: 'single notes with a pick', hybrid: 'pick and fingers together' }[score.hand] ?? 'fingers', chords: score.bars.map((b) => b.chord), bars: score.bars.length, tempo_now: player.bpm, full_speed: item.goal, clean_runs_in_a_row: progress().streak, runs: progress().runs, bar_now: shownBar + 1, loop: player.looped ? player.loop.map((x) => x / score.beats) : null, why: item.why ?? item.note, fingering_note: tip }),
-    enter() { drawStrip(); setLayout(layout); watch(watching, false); ui.tempo(); ui.loop(); drawPips(); drawHand(0); stage.start(); moving.start(); tick(); addEventListener('resize', fitWalk); ro.observe(pageBox); },
+    el, get hints() { return walk ? ['next', 'again', 'stop', 'play', 'slower', 'faster', 'back'] : ['play', 'show me how', 'slower', 'half speed', ...(item.keys?.length > 1 ? ['next key', 'play it in A'] : []), ...(item.span ? [...(sb < many ? ['next section', 'add the next section'] : []), 'whole piece'] : many ? ['section 1'] : []), score.bars.length > 1 ? `loop bar ${barNo(score, 1)}` : 'loop off', solo ? 'band off' : score.hand === 'strum' ? 'just the bass' : 'just the thumb', ...(item.ways ?? []).filter((w) => w.way !== item.way).map((w) => ({ fingers: 'fingerpick it', strum: 'strum it', pick: 'pick the melody', easy: 'simple part', full: 'full part' })[w.way]).filter(Boolean), ...(inst === 'bass' ? ['next beat'] : []), 'clean', 'too easy', 'the hard part']; },
+    context: () => ({ piece: item.title, instrument: inst, ...(item.lick ? { built_from_scale: item.key.join(' ') } : {}), technique: { strum: 'strumming with a pick', pick: 'single notes with a pick', hybrid: 'pick and fingers together' }[score.hand] ?? 'fingers', chords: score.bars.map((b) => b.chord), bars: score.bars.length, tempo_now: player.bpm, full_speed: item.goal, clean_runs_in_a_row: progress().streak, runs: progress().runs, ...(many ? { sections_of_this_piece: item.sections.map((x) => `${x.n}. ${nameOf(x)}`), section_now: item.span ? item.span.join(' to ') : 'all of it', first_bar_number: barNo(score, 0) } : {}), bar_now: barNo(score, shownBar), loop: player.looped ? player.loop.map((x) => x / score.beats + (score.first ?? 0)) : null, why: item.why ?? item.note, fingering_note: tip }),
+    enter() { drawStrip(); drawSections(); setLayout(layout); watch(watching, false); ui.tempo(); ui.loop(); drawPips(); drawHand(0); stage.start(); moving.start(); tick(); addEventListener('resize', fitWalk); ro.observe(pageBox); },
     leave() { removeEventListener('resize', fitWalk); walk?.close('done'); player.stop(); off(); cancelAnimationFrame(raf); stage.destroy(); moving.destroy(); ro.disconnect(); },
     theme: () => { stage.theme(); moving.theme(); },
     /** Something is going on that a stop should stop, even when no music is playing. */
@@ -293,16 +325,23 @@ export function practiceView(app, item, block) {
         case 'tempo': player.setBpm(c.bpm); return `${player.bpm}`;
         case 'nudge': player.setBpm(player.bpm + c.by); return `${player.bpm}`;
         case 'loop':
-          if (c.from === null) { picked = null; player.setLoop(null); return 'Whole tune'; }
-          if (c.from > score.bars.length) return `There are only ${score.bars.length} bars.`;
-          player.setLoop(c.from - 1, c.to - 1); return c.from === c.to ? `Looping bar ${c.from}` : `Looping ${c.from} to ${Math.min(c.to, score.bars.length)}`;
-        case 'loopHere': player.setLoop(shownBar, shownBar); return `Looping bar ${shownBar + 1}`;
-        case 'loopHard': { const b = score.report.hardest?.bar ?? 0; const to = Math.min(b, score.bars.length - 1); const from = Math.max(0, to - (score.report.hardest?.from !== score.report.hardest?.to ? 1 : 0)); player.setLoop(from, to); return from === to ? `Bar ${to + 1} is the hard one. Looping it.` : `Bars ${from + 1} to ${to + 1}, over the change.`; }
+          if (c.from === null) { if (item.span && !player.looped) return wholePiece(); picked = null; player.setLoop(null); return item.span ? 'Whole section' : 'Whole tune'; }
+          if (!here(c)) return noBar();
+          player.setLoop(here(c)[0], here(c)[1]); return c.from === c.to ? `Looping bar ${c.from}` : `Looping ${c.from} to ${barNo(score, here(c)[1])}`;
+        case 'loopHere': player.setLoop(shownBar, shownBar); return `Looping bar ${barNo(score, shownBar)}`;
+        case 'loopHard': { const [from, to] = hardBars(item, score); player.setLoop(from, to); return from === to ? `Bar ${barNo(score, to)} is the hard one. Looping it.` : `Bars ${barNo(score, from)} to ${barNo(score, to)}${item.hard ? '' : ', over the change'}.`; }
         case 'walk': {
-          const n = score.bars.length; if (c.from > n) return `There are only ${n} bars.`;
-          const [a, b] = c.from ? [c.from - 1, Math.min(c.to, n) - 1] : player.looped ? [player.loop[0] / score.beats, player.loop[1] / score.beats - 1] : [0, n - 1];
+          const n = score.bars.length; if (c.from && !here(c)) return noBar();
+          const [a, b] = c.from ? here(c) : player.looped ? [player.loop[0] / score.beats, player.loop[1] / score.beats - 1] : [0, n - 1];
           showMe(a, b); return true;
         }
+        case 'section': {
+          if (!many) return toSection(1);
+          if (c.join) return !item.span ? 'Open a section first, then add to it.' : sb === many ? 'That was the last section.' : toSection(sa, sb + 1);
+          if (c.step) return toSection(item.span ? (c.step > 0 ? sb + 1 : sa - 1) : 1);
+          return toSection(c.from, c.to);
+        }
+        case 'next': return !block && item.span && sb < many ? toSection(sb + 1) : false;
         case 'watch': watch(c.on); return true;
         case 'beat': { const ids = Object.keys(beatNames); return setBeat(c.beat === 'next' ? ids[(ids.indexOf(beat) + 1) % ids.length] : c.beat); }
         case 'parts': setParts(c.parts); return true;

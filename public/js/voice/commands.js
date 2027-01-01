@@ -113,11 +113,14 @@ export function parseCommand(raw) {
   if (/^(a (bit|little) |little |much |way )?(slower|slow down|slow it down|too fast|slow)( down)?$/.test(t)) return { type: 'nudge', by: /much|way/.test(t) ? -15 : -5 };
   if (/^(a (bit|little) |little |much |way )?(faster|speed up|speed it up|too slow|quicker|fast)$/.test(t)) return { type: 'nudge', by: /much|way/.test(t) ? 15 : 5 };
 
-  if (/^(loop off|stop looping|no loop|play it all|whole song|whole thing|clear loop|play the whole thing|all of it)$/.test(t)) return { type: 'loop', from: null, to: null };
+  if (/^(loop off|stop looping|no loop|play it all|whole song|whole thing|whole tune|whole piece|the whole (?:song|thing|tune|piece)|clear loop|play the whole (?:thing|song|tune|piece)|all of it)$/.test(t)) return { type: 'loop', from: null, to: null };
   if ((m = /^(?:loop|repeat|practice|work on)(?: just| only)?(?: bars?| measures?)? (\d+)(?:(?: (?:to|through|thru|and|until|2) )(?:bar )?(\d+))?$/.exec(t))) {
     const a = Number(m[1]); const b = Number(m[2] ?? m[1]);
     return a >= 1 && b >= a ? { type: 'loop', from: a, to: b } : null;
   }
+  if ((m = /^(?:(?:open|go to|play|practice|work on|learn|loop|do) )?(?:the )?sections? (\d+)(?:(?: (?:to|through|thru|and|until) )(?:section )?(\d+))?$/.exec(t))) { const a = Number(m[1]); const b = Number(m[2] ?? m[1]); return a >= 1 && b >= a ? { type: 'section', from: a, to: b } : null; }
+  if ((m = /^(?:(?:open|go to|play) )?(?:the )?(next|previous|last) section$/.exec(t))) return { type: 'section', step: m[1] === 'next' ? 1 : -1 };
+  if (/^((add|join|include|put in) (the )?next (section|1)|add (a|another|1 more) section|join (it|them)( up)?|put them together)$/.test(t)) return { type: 'section', join: true };
   if (/^(loop|repeat)( this| that)?( bar| measure)?$/.test(t)) return { type: 'loopHere' };
   if (/^(loop |practice |work on )?(the )?(hard|hardest|tricky|difficult) (part|bit|spot|bar|1)$/.test(t)) return { type: 'loopHard' };
 
@@ -208,6 +211,7 @@ export const HELP = [
   ['Lessons', ['show me how', 'show me bar 2', 'moving hands', 'next', 'again']],
   ['Speed', ['slower', 'much faster', 'tempo 80', 'half speed', 'full speed']],
   ['Loop', ['loop bar 3', 'loop bars 2 to 4', 'the hard part', 'loop off']],
+  ['Long pieces', ['section 3', 'next section', 'add the next section', 'sections 2 to 4', 'whole piece']],
   ['Parts', ['just the thumb', 'just the fingers', 'just the bass', 'just the strum', 'both', 'band on', 'click off']],
   ['View', ['moving', 'page', 'bigger', 'left hand fingers', 'no fingers']],
   ['After a run', ['clean', 'too easy', 'shaky', 'lost it', 'I know this one', 'next']],

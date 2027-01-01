@@ -1,8 +1,8 @@
 // The start screen is a neck. Today's blocks are its block inlays, and the blade switch above it picks the course.
 import { h, fill } from '../ui/dom.js';
 import { blade } from '../ui/controls.js';
-import { planSession, sessionMinutes, isLearned } from '../coach/plan.js';
-import { songRef, shelfFor, levelFor } from '../content/find.js';
+import { planSession, sessionMinutes, isLearned, stepIn } from '../coach/plan.js';
+import { songRef, shelfFor, levelFor, stepsOf } from '../content/find.js';
 import { HINTS } from '../voice/commands.js';
 import { coursesFor, courseAt } from '../content/lessons.js';
 
@@ -54,5 +54,9 @@ export function planFor(app) {
   // The planner starts everyone at song level one, so the hard songs, four and five, are handed over as one and two.
   const songs = shelfFor(inst).filter((s) => inst === 'bass' || s.ways.includes(course.way)).map((s) => ({ id: songRef(s, course).replace(/^s-/, ''), title: s.title, level: levelFor(s, course) })).filter((s) => (hard ? s.level >= 4 : s.level <= 3)).map((s) => ({ ...s, level: hard ? s.level - 3 : s.level }));
   const others = coursesFor(inst).filter((c) => c.id !== course.id).map((c) => courseAt(c, course.level));
-  return planSession({ course: course.lessons, others: others.flatMap((c) => c.lessons), licks: others.find((c) => c.unit === 'licks')?.lessons, progress: app.store.data.progress[inst], songs, now: Date.now(), minutes: hard ? 5 : inst === 'bass' ? 2 : 3 });
+  // A long piece of the player's own gets a turn every day: the one practised last, or else the newest.
+  const progress = app.store.data.progress[inst]; const lastAt = (steps) => Math.max(0, ...steps.map((x) => progress[x.id]?.lastAt ?? 0));
+  const own = (app.store.songs ?? []).filter((x) => x.kind !== 'chart' && x.inst === inst).map((x) => app.find(x.id)).filter((x) => x?.sections).map((x) => stepsOf(x, app.find)).sort((a, b) => lastAt(b) - lastAt(a));
+  const at = own.findIndex((steps) => stepIn(steps, progress)); const piece = at < 0 ? null : stepIn(own[at], progress);
+  return planSession({ course: course.lessons, piece, others: [...own.flat().filter((x) => x !== piece), ...others.flatMap((c) => c.lessons)], licks: others.find((c) => c.unit === 'licks')?.lessons, progress, songs, now: Date.now(), minutes: hard ? 5 : inst === 'bass' ? 2 : 3 });
 }

@@ -60,6 +60,12 @@ main{flex:1;padding-bottom:24px}
 
 /* ways to play a song */
 .ways{display:flex;flex-wrap:wrap;gap:6px;max-width:1240px;margin:0 auto 12px;padding:0 var(--gut)}
+/* The sections of a long piece: a row to slide along, each with what has been done on it. */
+.sections{display:flex;gap:6px;max-width:1240px;margin:0 auto 12px;padding:2px var(--gut) 6px;overflow-x:auto;scrollbar-width:thin}
+.sections button{flex:none;display:grid;gap:1px;text-align:left;align-content:center;background:var(--deep);color:#fff;padding:7px 14px 9px;border-radius:12px;min-height:54px;font-weight:650;font-size:15px;line-height:1.2;box-shadow:inset 0 -4px rgba(255,255,255,.14)}
+.sections b{font-weight:inherit;white-space:nowrap}.sections span{font-size:13px;font-weight:500;opacity:.82}
+.sections .begun{box-shadow:inset 0 -4px color-mix(in srgb,var(--gold) 55%,transparent)}.sections .done{box-shadow:inset 0 -4px var(--gold)}
+.sections button[aria-pressed=true]{background:#fff;color:#260a15}.sections .join{background:none;border:2px dashed rgba(255,255,255,.6);box-shadow:none;padding:5px 14px}
 .ways button{background:var(--deep);color:#fff;padding:6px 14px;font-weight:600;font-size:15px;border-radius:22px}.ways button[aria-pressed=true]{background:#fff;color:#260a15}
 
 /* pickguard panels */
@@ -83,7 +89,7 @@ main{flex:1;padding-bottom:24px}
 .pbar{padding:0;border-radius:6px;display:block}.pbar svg{display:block;width:100%}.pbar.on{background:var(--guard2)}
 .phead{fill:var(--gold);opacity:0}.on .phead{opacity:.55}
 .pchord{font:800 19px var(--sans);fill:var(--ink)}.pnum,.neck-num{font:600 14px var(--sans);fill:var(--soft)}
-.mark text{font:750 14.5px var(--sans);fill:var(--on-mark)}.mark .small,.mark text.small{font-size:13px}
+.mark text{font:750 14.5px var(--sans);fill:var(--on-mark)}.mark .small,.mark text.small{font-size:13px}.mark text.tiny{font-size:10.5px}
 .mark .pfinger{font:700 13px var(--sans);fill:var(--ink)}.mark .ppick{font:700 14px var(--sans)}.mark .ptech{font:700 12px var(--sans);fill:var(--ink)}.arrow{fill:none;stroke-width:2.4;stroke-linecap:round;stroke-linejoin:round}.mark-thumb .arrow{stroke:var(--thumb)}.mark-finger .arrow{stroke:var(--finger)}.pmiss{stroke:var(--soft);opacity:.55}.mark .ppick-thumb{fill:var(--thumb)}.mark .ppick-finger{fill:var(--finger)}
 .mark-thumb>:is(rect,circle){fill:var(--thumb)}.mark-finger>:is(rect,circle){fill:var(--finger)}
 .mark-root>circle{fill:var(--field);stroke:#fff;stroke-width:2}.mark-root text{fill:#fff}
@@ -260,7 +266,7 @@ select{width:auto;padding-right:8px;max-width:100%}
 .walk .walk-say{font-size:18px;line-height:1.5;max-width:92ch;max-height:100%;overflow-y:auto}
 .walk-keys{display:flex;gap:8px}.walk-keys button,.walk-top>button{min-height:46px;padding:6px 18px;font-weight:650;font-size:16px;border-radius:12px;background:var(--guard2);color:var(--ink);border:1.5px solid var(--line)}.walk-keys button:disabled{opacity:.45}
 .walk-keys .walk-main{background:var(--ink);color:var(--guard);border-color:var(--ink);min-width:112px}.walk-keys .walk-go{background:var(--gold);color:#260a15;border-color:var(--gold)}.walk-top .toggle[aria-pressed=true]{background:var(--ink);color:var(--guard)}
-.walking .practice>:is(.title,.plate,.under,.ways,.desk),.walking .top{display:none}.walking .practice{padding:8px 0 0}.walking main{padding-bottom:0}
+.walking .practice>:is(.title,.plate,.under,.ways,.sections,.desk),.walking .top{display:none}.walking .practice{padding:8px 0 0}.walking main{padding-bottom:0}
 @media(min-width:1000px){.walk{grid-template-columns:minmax(0,1fr) auto auto auto}.walk-top{display:contents}.walk-keys{grid-area:1/2}.walk-top>.toggle{grid-area:1/3}#walk-done{grid-area:1/4}.walk-steps{grid-area:1/1}.walk-words{grid-area:2/1/3/-1}}
 @media(max-width:620px){.show-me{font-size:15.5px;padding:6px 13px}.title{gap:9px}.title:has(.inlays) h1{font-size:20px}.inlays{gap:4px;padding:8px 9px}.inlays i{width:10px;height:10px;border-width:1.5px}.walk{padding:8px 12px 10px;gap:8px;margin-top:12px}.walk-top{gap:6px}.walk-top>button,.walk-keys button{padding:4px 11px;font-size:15px;min-height:44px}.walk-steps button{padding:2px 12px;font-size:14.5px}
 .walk-words{flex-direction:column;align-items:stretch;gap:6px;height:128px}.walk-turn{font-size:21px;padding:3px 14px 5px}.walk .walk-say{font-size:15.5px;line-height:1.38;min-height:0;flex:0 1 auto}.walk-keys{gap:6px}.walk-keys button{flex:1}.walk-keys .walk-main{min-width:0;flex:1.3}}

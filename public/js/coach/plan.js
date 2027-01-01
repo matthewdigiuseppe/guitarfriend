@@ -52,12 +52,23 @@ export function grade(progress, lesson, mark, now, at = null) {
   return { progress: p, message };
 }
 
+const NEAR = 0.8;
+/**
+ * Where somebody is in a piece that comes in sections. Once a section goes at four fifths of full speed the next one
+ * opens, so nobody waits for perfection at the door, and after the last one the rest are brought up to full speed.
+ * steps: [{ id, goal }] in learning order.
+ */
+export function stepIn(steps, progress) {
+  return steps.find((x) => (progress[x.id]?.bpm ?? 0) < x.goal * NEAR || !progress[x.id]?.runs) ?? steps.find((x) => !isLearned(progress[x.id], x)) ?? null;
+}
+
 /**
  * Today's five blocks. others: lessons from the player's other courses, which come back for review when they are due. The current lesson appears twice with something else in between,
  * because short, interleaved returns did better than one long block in the (few, small) studies of musicians.
+ * piece: the section to work on of a long piece of the player's own, which takes the place of the closing tune.
  * licks: when given, the first one not yet at full speed fills the gap, unless something is due for review.
  */
-export function planSession({ course, others = [], licks = [], progress, songs, now, minutes = 3 }) {
+export function planSession({ course, others = [], licks = [], piece = null, progress, songs, now, minutes = 3 }) {
   const at = course.findIndex((l) => !isLearned(progress[l.id], l));
   const current = course[at === -1 ? course.length - 1 : at];
   const known = course.filter((l) => l !== current && progress[l.id]?.runs);
@@ -71,16 +82,17 @@ export function planSession({ course, others = [], licks = [], progress, songs, 
   const reach = songs.filter((s) => s.level <= 1 + Math.floor(Math.max(0, at === -1 ? course.length : at) / 4));
   const song = reach.length ? reach[Math.floor(now / DAY) % reach.length] : songs[0];
   const blocks = [];
-  const add = (kind, item, label) => blocks.push({ id: `${kind}-${item.id}-${blocks.length}`, kind: item.why ? 'lesson' : 'song', ref: item.id, title: item.title, label, minutes });
+  const add = (kind, item, label) => blocks.push({ id: `${kind}-${item.id}-${blocks.length}`, kind: item.base ? 'piece' : item.why ? 'lesson' : 'song', ref: item.id, title: item.title, label, minutes });
   const upNext = course[course.indexOf(current) + 1] ?? null;
   if (warm !== current) add('warm', warm, 'Warm up with one you know');
   add('new', current, progress[current.id]?.runs ? 'Pick up where you left off' : 'New today');
-  if (review) add(review === lick ? 'lick' : 'review', review, review === lick ? 'A scale lick in between' : review === away ? 'From your other course' : 'Not seen for a while');
+  if (review) add(review === lick ? 'lick' : 'review', review, review === lick ? 'A scale lick in between' : review === away ? (review.base ? 'A section you know' : 'From your other course') : 'Not seen for a while');
   else if (upNext) add('next', upNext, 'Something different, on purpose');
   else add('song', song, 'A tune in between');
   add('new', current, 'Back to it, after the gap');
   if (warm === current && (!review || review === lick) && upNext) add('next', upNext, lick ? 'A look ahead' : 'A second look');
-  if (review || upNext) add('song', song, 'Finish with a tune');
+  if (piece) add('piece', piece, progress[piece.id]?.runs ? 'Your own piece, where you left off' : 'Your own piece, next section');
+  else if (review || upNext) add('song', song, 'Finish with a tune');
   return blocks;
 }
 
